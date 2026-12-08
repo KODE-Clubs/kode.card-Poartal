@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Activity, Archive, Check, CreditCard, FilePlus2, LayoutDashboard, LifeBuoy, LogOut, Menu, Monitor, Moon, Plus, Printer, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
-import { api, logout } from '../lib/api.js';
+import { Activity, Archive, Check, CreditCard, FilePlus2, LayoutDashboard, LifeBuoy, LogOut, Menu, Moon, Plus, Printer, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
+import { api, logout, PASSWORD_CHANGE_EVENT, type PortalUser } from '../lib/api.js';
+import { ChangePasswordForm, ForcedPasswordChange } from '../components/ChangePasswordForm.js';
 import { LoginPage } from './LoginPage.js';
 import { NewRequestForm } from './NewRequestForm.js';
 import { AdminSettings } from './AdminSettings.js';
@@ -11,7 +12,6 @@ import { useLanguage } from '../lib/i18n.js';
 import { LanguageSwitch } from '../components/LanguageSwitch.js';
 
 type Page = 'Dashboard' | 'New request' | 'My requests' | 'HR review' | 'Photo workbench' | 'Print queue' | 'Archive' | 'Admin console' | 'Settings';
-type PortalUser = { id: number; name: string; email: string; role: string; departmentId: number | null };
 const links: { label: Page; icon: typeof LayoutDashboard; group: 'workspace' | 'system' }[] = [
   { label: 'Dashboard', icon: LayoutDashboard, group: 'workspace' },
   { label: 'New request', icon: FilePlus2, group: 'workspace' },
@@ -32,7 +32,14 @@ export function App() {
   const [authReady, setAuthReady] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const { t } = useLanguage();
-  useEffect(() => { api<{ user: typeof user }>('/auth/me').then((data) => setUser(data.user)).catch(() => setUser(null)).finally(() => setAuthReady(true)); }, []);
+  useEffect(() => { api<{ user: PortalUser }>('/auth/me').then((data) => setUser(data.user)).catch(() => setUser(null)).finally(() => setAuthReady(true)); }, []);
+  // An Admin can reset the password of someone who is signed in. Their next call is refused with
+  // PASSWORD_CHANGE_REQUIRED, and this puts them on the change-password screen.
+  useEffect(() => {
+    const refresh = () => { api<{ user: PortalUser }>('/auth/me').then((data) => setUser(data.user)).catch(() => setUser(null)); };
+    window.addEventListener(PASSWORD_CHANGE_EVENT, refresh);
+    return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
+  }, []);
 
   function go(next: Page) { setPage(next); setMenuOpen(false); }
   async function signOut() { await logout().catch(() => undefined); setUser(null); }
@@ -40,6 +47,9 @@ export function App() {
 
   if (!authReady) return <main className="login-screen"><div className="login-card">{t('Loading secure portal…')}</div></main>;
   if (!user) return <LoginPage onLogin={setUser} />;
+  // A new account, or one whose password an Admin reset, may do nothing else until the person
+  // has chosen their own password. The API refuses every other call in this state as well.
+  if (user.mustChangePassword) return <ForcedPasswordChange name={user.name} onSignOut={signOut} onChanged={() => { setUser({ ...user, mustChangePassword: false }); action('Your password has been changed.'); }} />;
   const rolePages: Record<string, Page[]> = {
     COORDINATOR: ['Dashboard', 'New request', 'My requests', 'Settings'],
     HR: ['Dashboard', 'HR review', 'Settings'],
@@ -67,7 +77,7 @@ export function App() {
       <main className="page-content">
         <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> {t('KODE CLUB CARD PORTAL')}</div><h1>{page === 'Dashboard' ? t('Good morning') : t(page)}</h1><p className="welcome-subtitle">{t(page === 'Dashboard' ? 'Here’s what’s happening with your team’s ID cards today.' : pageDescription(page))}</p></div>{rolePages[user.role]?.includes('New request') && <button className="primary-btn" onClick={() => go('New request')}><Plus size={17} strokeWidth={2.3} /> {t('New card request')}</button>}</div>
         {page === 'Dashboard' ? <Dashboard query={query} setQuery={setQuery} role={user.role} onNavigate={go} onAction={action} /> : <PageContent page={page} user={user} onAction={action} />}
-        <footer className="footer"><span>© 2026 {t('Kode Club')}</span><span className="footer-status"><i /> {t('Portal connected')}</span><span>{t('Portal')} v1.0 <span className="footer-sep">·</span> {t('Need help?')} <button onClick={() => setSupportOpen(true)}>{t('Contact support')}</button></span></footer>
+        <footer className="footer"><span>© 2026 {t('Kode Club')}</span><span className="footer-status"><i /> {t('Portal connected')}</span><span>{t('Need help?')} <button onClick={() => setSupportOpen(true)}>{t('Contact support')}</button></span></footer>
       </main>
     </div>
     {supportOpen && <SupportDialog user={user} page={page} onClose={() => setSupportOpen(false)} onAction={action} />}
@@ -89,7 +99,7 @@ function PageContent({ page, onAction, user }: { page: Page; onAction: (message:
   if (page === 'Print queue') return <PrintQueue onAction={onAction} />;
   if (page === 'Photo workbench') return <PhotoBench onAction={onAction} />;
   if (page === 'Archive') return <ArchivePage onAction={onAction} />;
-  if (page === 'Settings') return <SettingsPage user={user} />;
+  if (page === 'Settings') return <SettingsPage user={user} onAction={onAction} />;
   return <RequestList onAction={onAction} />;
 }
 
@@ -102,34 +112,39 @@ function ReviewQueue({ onAction }: { onAction: (message: string) => void }) { re
 function PrintQueue({ onAction }: { onAction: (message: string) => void }) { return <LivePrintQueue onAction={onAction} />; }
 function PhotoBench({ onAction }: { onAction: (message: string) => void }) { return <LivePhotoBench onAction={onAction} />; }
 function ArchivePage({ onAction }: { onAction: (message: string) => void }) { return <LiveArchive onAction={onAction} />; }
-function SettingsPage({ user }: { user: PortalUser }) {
+function SettingsPage({ user, onAction }: { user: PortalUser; onAction: (message: string) => void }) {
   const { t, lang } = useLanguage();
-  return <section className="panel settings-panel">
+  return <><section className="panel settings-panel">
     <div className="panel-heading"><div><h2>{t('Account settings')}</h2><p>{t('Your signed-in portal account.')}</p></div></div>
     <div className="settings-account"><div className="profile-avatar large-avatar">{user.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}</div><div><strong>{user.name}</strong><span>{user.role.replaceAll('_', ' ')} · {t('Kode Club')}</span></div></div>
     <div className="settings-row"><div><strong>{t('Email address')}</strong><span>{user.email}</span></div><span className="coming-soon">{t('Managed by Admin')}</span></div>
     <div className="settings-row"><div><strong>{t('Department access')}</strong><span>{user.departmentId ? `${t('Department')} #${user.departmentId}` : t('No department assigned')}</span></div><span className="coming-soon">{t('Managed by Admin')}</span></div>
     {/* The language is a real setting now, so it is changed here as well as from the top bar. */}
     <div className="settings-row"><div><strong>{t('Portal language')}</strong><span>{lang === 'ar' ? 'العربية' : 'English'}</span></div><LanguageSwitch /></div>
-  </section>;
+  </section>
+  <section className="panel settings-panel settings-password">
+    <div className="panel-heading"><div><h2>{t('Change password')}</h2><p>{t('Changing it signs you out on every other device.')}</p></div></div>
+    <ChangePasswordForm onChanged={() => onAction('Your password has been changed.')} />
+  </section></>;
 }
 function RequestList({ onAction }: { onAction: (message: string) => void }) { return <LiveMyRequests onAction={onAction} />; }
 
-type ThemeChoice = 'system' | 'light' | 'dark';
+type ThemeChoice = 'light' | 'dark';
 const THEME_KEY = 'kode-theme';
 
-/// Light, follow the device, or dark. The choice is this browser's own and is written to the
-/// data-theme attribute that styles.css reads.
+/// Light or dark (the "match my device" button was removed on 8 December 2026). Before the person
+/// picks one, the portal starts in whichever their device prefers. The choice is this browser's own
+/// and is written to the data-theme attribute that styles.css reads.
 function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
   const [choice, setChoice] = useState<ThemeChoice>(() => {
-    const stored = localStorage.getItem(THEME_KEY);
-    return stored === 'light' || stored === 'dark' ? stored : 'system';
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(THEME_KEY); } catch { /* a private window may refuse */ }
+    if (stored === 'light' || stored === 'dark') return stored;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
   useEffect(() => {
-    const root = document.documentElement;
-    if (choice === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', choice);
-    localStorage.setItem(THEME_KEY, choice);
+    document.documentElement.setAttribute('data-theme', choice);
+    try { localStorage.setItem(THEME_KEY, choice); } catch { /* a private window may refuse */ }
   }, [choice]);
   return [choice, setChoice];
 }
@@ -139,7 +154,6 @@ function ThemeSwitch() {
   const { t } = useLanguage();
   const options: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
     { value: 'light', label: t('Light appearance'), icon: Sun },
-    { value: 'system', label: t('Match my device'), icon: Monitor },
     { value: 'dark', label: t('Dark appearance'), icon: Moon },
   ];
   return <div className="theme-switch" role="group" aria-label={t('Appearance')}>

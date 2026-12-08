@@ -23,3 +23,15 @@
 
 /* The sign-in page carries the same round club mark as the sidebar. */
 .login-logo{width:35px;height:35px;border-radius:50%;background:none;object-fit:contain}
+
+/* Changing your own password: the first-sign-in gate and the Settings page share this form. */
+.change-password-form{display:grid;gap:14px;margin-top:6px}
+.settings-password{margin-top:14px}
+.settings-password .change-password-form{max-width:420px;margin-top:18px}
+.password-rule{display:flex;align-items:center;gap:6px;margin:-4px 0 0;color:var(--text-muted);font-size:12.5px}
+.password-rule svg{color:var(--blue-ink)}
+.text-btn{padding:0;border:0;background:none;color:var(--blue-ink);font-size:12.5px;font-weight:600}
+.text-btn:hover{text-decoration:underline}
+.login-card .text-btn.login-footnote{display:block;margin:16px auto 0}
+.form-success{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--ok-line);border-radius:6px;background:var(--ok-soft);color:var(--ok-ink);font-size:13px;line-height:1.5}
+.password-pending{margin-left:6px}

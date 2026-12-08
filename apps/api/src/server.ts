@@ -16,8 +16,16 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     logger.info({ signal }, 'API stopping');
     server.close(() => {
       logger.info({ signal }, 'API stopped');
+      clearTimeout(forceExit);
       process.exit(0);
     });
+    // A request that never finishes (a hung PDF render, a stuck download) must not keep the
+    // container alive forever; Docker would kill it anyway after its own grace period.
+    const forceExit = setTimeout(() => {
+      logger.warn({ signal }, 'API did not stop in 15 seconds; exiting anyway');
+      process.exit(0);
+    }, 15_000);
+    forceExit.unref();
   });
 }
 

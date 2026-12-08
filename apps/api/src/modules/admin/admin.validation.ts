@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { Role } from '../../generated/prisma/client.js';
-import { levelColorRulesSchema, settingsSchema } from '@kode/shared';
+import { levelColorRulesSchema, newPasswordSchema, settingsSchema } from '@kode/shared';
 
 export { levelColorRulesSchema, settingsSchema };
 
@@ -13,11 +13,16 @@ export const idParamSchema = z.coerce.number({ error: 'The id in the address mus
 
 const name = z.string().trim().min(2, 'The name must have at least 2 characters.').max(160, 'The name is too long.');
 const email = z.email('Enter a valid email address.').max(254, 'That email address is too long.');
-const password = z.string().min(12, 'The password must have at least 12 characters.').max(200, 'The password is too long.');
+/** The 6-character minimum lives in @kode/shared, so the screens show the same rule. */
+const password = newPasswordSchema;
 const role = z.enum([Role.COORDINATOR, Role.HR, Role.MARKETING, Role.IT, Role.ADMIN], { error: 'Choose a valid role.' });
 const departmentId = z.number().int().positive().nullable();
 
-export const createUserSchema = z.object({ name, email, password, role, departmentId });
+/** Leave the password out (or empty) and the account starts with DEFAULT_USER_PASSWORD. */
+export const createUserSchema = z.object({
+  name, email, role, departmentId,
+  password: z.union([z.literal(''), password]).optional(),
+});
 
 /** Every update schema refuses an empty body: an empty PATCH is a mistake, not a no-op. */
 export const updateUserSchema = z.object({

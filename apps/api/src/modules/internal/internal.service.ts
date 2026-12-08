@@ -23,7 +23,7 @@ export const internalService = {
         status: item.status,
         since: item.updatedAt.toISOString(),
         hoursWaiting: Math.max(0, (Date.now() - item.updatedAt.getTime()) / HOUR),
-        link: `${base}/requests/${item.id}`,
+        link: `${base}/?request=${item.id}`,
       })),
     };
   },

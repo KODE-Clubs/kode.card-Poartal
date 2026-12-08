@@ -26,6 +26,7 @@ export const SUCCESS_MESSAGES = {
   FETCHED: 'Loaded successfully.',
   SIGNED_IN: 'Signed in successfully.',
   SIGNED_OUT: 'Signed out.',
+  PASSWORD_CHANGED: 'Your password has been changed.',
 } as const;
 
 export type SuccessBody<T extends object> = { success: true; message: string } & T;

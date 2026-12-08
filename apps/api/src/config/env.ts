@@ -9,6 +9,11 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /// How many proxies stand between the browser and the API. In the Docker setup that is two
+  /// (Caddy, then the portal's nginx), and the right number is what makes req.ip the person's own
+  /// address. With one, every person looked like Caddy, so the whole office shared one sign-in and
+  /// one global rate-limit bucket.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
   DATABASE_URL: z.url().startsWith('postgresql://'),
   SESSION_SECRET: z.string().min(32),
@@ -16,8 +21,12 @@ export const envSchema = z.object({
   SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   SESSION_ABSOLUTE_HOURS: z.coerce.number().int().positive().default(12),
   INITIAL_ADMIN_EMAIL: z.email().default('admin@kode.local'),
-  INITIAL_ADMIN_PASSWORD: z.string().min(12).default('ChangeMeAdminPassword!2026'),
+  INITIAL_ADMIN_PASSWORD: z.string().min(6).default('ChangeMeAdminPassword!2026'),
   INITIAL_ADMIN_NAME: z.string().min(2).default('Portal Administrator'),
+  /// The password every new account starts with when the Admin leaves the password box empty.
+  /// The person is made to choose their own the first time they sign in, so this only has to get
+  /// them through the door once. Set your own in .env; never use the built-in one in production.
+  DEFAULT_USER_PASSWORD: z.string().min(6).max(200).default('Kode@2026'),
   UPLOAD_DIR: z.string().default('./uploads'),
   // 25 MB. The old 8 MB turned away ordinary phone photos, which the owner hit in use.
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(26_214_400),

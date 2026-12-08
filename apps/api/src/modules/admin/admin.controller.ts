@@ -35,8 +35,9 @@ export const adminController = {
   },
   async createUser(req: Request, res: Response) {
     const input = createUserSchema.parse(req.body);
-    const item = await adminService.createUser(actor(req), input);
-    sendCreated(res, { item }, `Account created for ${item.name}.`);
+    const { user, initialPassword } = await adminService.createUser(actor(req), input);
+    // initialPassword is set only when the account got the portal's default password.
+    sendCreated(res, { item: user, initialPassword }, `Account created for ${user.name}.`);
   },
   async updateUser(req: Request, res: Response) {
     const input = updateUserSchema.parse(req.body);

@@ -6,7 +6,7 @@ import type { Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { sendNoContent, sendOk, SUCCESS_MESSAGES } from '../../common/responses/success-response.js';
 import { authService } from './auth.service.js';
-import { loginSchema } from './auth.validation.js';
+import { changePasswordSchema, loginSchema } from './auth.validation.js';
 
 /** Session methods are callback-based; these wrappers let us `await` them. */
 const regenerateSession = (req: Request) => new Promise<void>((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
@@ -34,6 +34,13 @@ export const authController = {
   /** GET /api/auth/me — who is signed in (requireAuth has already loaded them). */
   me(req: Request, res: Response) {
     sendOk(res, { user: req.user });
+  },
+
+  /** POST /api/auth/change-password — the signed-in person sets their own password. */
+  async changePassword(req: Request, res: Response) {
+    const input = changePasswordSchema.parse(req.body);
+    await authService.changePassword(req.user!.id, input, req.sessionID);
+    sendOk(res, { user: { ...req.user!, mustChangePassword: false } }, SUCCESS_MESSAGES.PASSWORD_CHANGED);
   },
 
   /** POST /api/auth/logout */

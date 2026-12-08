@@ -10,13 +10,13 @@
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "prisma migrate deploy && node dist/server.js",
-    "test": "node test/run-unit-tests.mjs && node test/run-db-tests.mjs",
+    "test": "node ../../tests/run-unit.mjs && node ../../tests/run-integration.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset-admin": "tsx prisma/reset-admin.ts",
-    "test:unit": "node test/run-unit-tests.mjs",
-    "test:db": "node test/run-db-tests.mjs"
+    "test:unit": "node ../../tests/run-unit.mjs",
+    "test:integration": "node ../../tests/run-integration.mjs"
   },
   "dependencies": {
     "@kode/card-template": "0.1.0",

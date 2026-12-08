@@ -37,6 +37,8 @@ export const ERROR_CATALOG = {
   UPLOAD_INVALID: { status: 400, message: 'The upload was rejected. Choose one photo file and try again.' },
   STORAGE_KEY_INVALID: { status: 400, message: 'The stored file path is not valid.' },
   INVALID_JSON: { status: 400, message: 'The request body is not valid JSON.' },
+  CURRENT_PASSWORD_INCORRECT: { status: 400, message: 'Your current password is not correct.' },
+  PASSWORD_UNCHANGED: { status: 400, message: 'Choose a new password that is different from the current one.' },
 
   // ---- 401 Unauthorized: we do not know who you are ---------------------------------------------
   UNAUTHENTICATED: { status: 401, message: 'Please sign in to continue.' },
@@ -51,6 +53,7 @@ export const ERROR_CATALOG = {
   HR_EDIT_DISABLED: { status: 403, message: 'HR editing is switched off. Return the request to its coordinator instead.' },
   IT_EDIT_DISABLED: { status: 403, message: 'The administrator has turned off editing for IT.' },
   PHOTO_FORBIDDEN: { status: 403, message: 'You may not upload a photo for this request.' },
+  PASSWORD_CHANGE_REQUIRED: { status: 403, message: 'Choose a new password before you continue.' },
 
   // ---- 404 Not Found ----------------------------------------------------------------------------
   NOT_FOUND: { status: 404, message: 'The page or API address you asked for does not exist.' },
@@ -110,6 +113,8 @@ const FIELD_LABELS: Record<string, string> = {
   staffLevel: 'Staff level',
   email: 'Email',
   password: 'Password',
+  currentPassword: 'Current password',
+  newPassword: 'New password',
   name: 'Name',
   role: 'Role',
   reason: 'Reason',

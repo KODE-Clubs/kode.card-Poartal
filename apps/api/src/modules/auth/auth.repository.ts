@@ -8,6 +8,7 @@
  *   service     → the business rules (no Express objects in here)
  *   repository  → the Prisma queries (no business rules in here)
  */
+import type { Role } from '../../generated/prisma/client.js';
 import { prisma } from '../../db/prisma.js';
 import { env } from '../../config/env.js';
 
@@ -24,7 +25,7 @@ export const authRepository = {
   findSessionUser(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, email: true, role: true, departmentId: true, active: true },
+      select: { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true },
     });
   },
 
@@ -39,5 +40,31 @@ export const authRepository = {
   /** A good password clears the failure counter and any lock. */
   clearFailedLogins(id: number) {
     return prisma.user.update({ where: { id }, data: { failedLoginCount: 0, lockedUntil: null } });
+  },
+
+  /** The stored hash, for checking the current password before a change. */
+  findPasswordHash(id: number) {
+    return prisma.user.findUnique({ where: { id }, select: { passwordHash: true, role: true, active: true } });
+  },
+
+  /** Saves the person's own new password, clears the forced-change flag and audits it, together. */
+  savePassword(id: number, role: Role, passwordHash: string) {
+    return prisma.$transaction([
+      prisma.user.update({ where: { id }, data: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null } }),
+      prisma.auditLog.create({ data: { actorId: id, actorRole: role, action: 'USER_PASSWORD_CHANGED', entity: 'User', entityId: String(id) } }),
+    ]);
+  },
+
+  /**
+   * Signs a person out everywhere except, optionally, the session they are using now. Called after
+   * any password change, so a session opened with the old password does not outlive it.
+   * The session table is created by the session store on first use, so a missing table is fine.
+   */
+  async endSessions(userId: number, keepSessionId?: string) {
+    try {
+      await prisma.$executeRaw`DELETE FROM "user_sessions" WHERE ("sess"->>'userId') = ${String(userId)} AND "sid" <> ${keepSessionId ?? ''}`;
+    } catch (error) {
+      if ((error as { code?: string }).code !== '42P01' && !String(error).includes('user_sessions')) throw error;
+    }
   },
 };

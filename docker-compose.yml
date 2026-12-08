@@ -11,6 +11,8 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
       INTERNAL_BASE_URL: http://api:3000
       UPLOAD_DIR: /app/uploads
+      # Browser -> Caddy -> nginx -> API: two proxies, so req.ip is the person's own address.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
     networks: [default, n8n]
     depends_on: { postgres: { condition: service_healthy } }
     expose: ["3000"]

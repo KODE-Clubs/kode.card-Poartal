@@ -22,6 +22,7 @@ import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import { Pool } from 'pg';
 import { env } from './config/env.js';
+import { logger } from './config/logger.js';
 import { requestLogger } from './common/middleware/request-logger.middleware.js';
 import { globalLimit } from './common/middleware/rate-limit.middleware.js';
 import { requireCsrf } from './common/middleware/auth.middleware.js';
@@ -36,8 +37,9 @@ import { supportRouter } from './modules/support/support.routes.js';
 
 export const app = express();
 app.disable('x-powered-by');
-// One proxy (nginx) sits in front of the API, so req.ip is the real client address.
-app.set('trust proxy', 1);
+// The proxies in front of the API (TRUST_PROXY_HOPS: Caddy and nginx in Docker), so req.ip is
+// the real client address and the per-address limits count people, not the proxy.
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // 1. Logging first, so even a request that fails in later middleware has an id and a log line.
 app.use(requestLogger);
@@ -51,7 +53,12 @@ app.use(express.json({ limit: '1mb' }));
 app.use(globalLimit);
 
 // 4. Sessions, stored in Postgres so they survive an API restart.
-const sessionPool = new Pool({ connectionString: env.DATABASE_URL });
+const sessionPool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
+// A pg Pool emits 'error' when an idle connection drops (a database restart, a network blip).
+// With no listener, Node turns that into an uncaught exception and the whole API exits, which is
+// how a brief Postgres restart used to take the portal down. The pool replaces the connection by
+// itself; all this has to do is notice.
+sessionPool.on('error', (error) => logger.error({ err: error }, 'Session store connection dropped; the pool will reconnect'));
 const PgSession = connectPgSimple(session);
 app.use(session({
   store: new PgSession({ pool: sessionPool, tableName: 'user_sessions', createTableIfMissing: true }),

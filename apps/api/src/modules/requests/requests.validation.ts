@@ -25,7 +25,8 @@ export const jobTitlesQuerySchema = z.object({
 /** GET /:id/photo?kind=original&download=1 */
 export const photoQuerySchema = z.object({
   kind: z.enum(['current', 'original', 'edited']).default('current'),
-  download: z.coerce.boolean().default(false),
+  // z.coerce.boolean() read "download=0" as true (any non-empty text is truthy), so it is spelled out.
+  download: z.enum(['1', 'true', '0', 'false']).optional().transform((value) => value === '1' || value === 'true'),
 });
 
 /** POST /print-file — the cards IT picked for one PDF. */

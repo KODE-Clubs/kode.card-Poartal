@@ -11,7 +11,7 @@ import { prisma } from '../../db/prisma.js';
 type Tx = Prisma.TransactionClient;
 
 /** The user fields that are safe to send to a browser (never the password hash). */
-export const PUBLIC_USER_FIELDS = { id: true, name: true, email: true, role: true, departmentId: true, active: true } as const;
+export const PUBLIC_USER_FIELDS = { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true } as const;
 
 export const adminRepository = {
   /** Runs `work` in one database transaction. */

@@ -118,7 +118,8 @@ export const settingsSchema = z.object({
   /// are the people who receive it, not the sender.
   recipients: recipientsSchema,
   mailFrom: optionalAddress,
-  publicBaseUrl: z.url(),
+  /// Only http(s): this address becomes the button link in every email.
+  publicBaseUrl: z.url({ protocol: /^https?$/, error: 'Enter the portal address, starting with https://.' }),
   notificationsEnabled: z.boolean(),
   remindersEnabled: z.boolean(),
   reminderHours: z.number().int().min(1).max(720),

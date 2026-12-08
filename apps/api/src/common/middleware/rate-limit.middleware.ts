@@ -68,6 +68,18 @@ export const loginIpLimit = limiter({
 });
 
 /**
+ * Changing your own password checks the current one, so it is a second place a password can be
+ * guessed. Five wrong tries per account in the sign-in window, the same as signing in.
+ */
+export const passwordChangeLimit = limiter({
+  windowMs: loginWindowMs,
+  limit: env.RATE_LIMIT_LOGIN_PER_ACCOUNT,
+  message: loginWaitMessage,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => req.user?.id ? `password-change:${req.user.id}` : `password-change-ip:${ipKeyGenerator(req.ip ?? 'unknown')}`,
+});
+
+/**
  * Photo uploads are the most expensive call in the portal (decode, re-encode, disk write), so they
  * are throttled per signed-in user rather than per address.
  */

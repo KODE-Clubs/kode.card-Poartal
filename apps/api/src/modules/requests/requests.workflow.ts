@@ -111,7 +111,7 @@ export async function transition(input: {
           jobTitle: newSnapshot['jobTitle'] ?? current.jobTitle,
           department: current.department.name,
           status: input.to,
-          link: `${settings.publicBaseUrl.replace(/\/$/, '')}/requests/${current.id}`,
+          link: `${settings.publicBaseUrl.replace(/\/$/, '')}/?request=${current.id}`,
         },
         coordinator: { name: current.createdBy.name, email: current.createdBy.email },
         actor: { name: actor?.name ?? 'Portal system', role: input.actorRole }, reason: input.reason ?? null,

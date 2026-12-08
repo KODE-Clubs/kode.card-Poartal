@@ -1,19 +1,44 @@
+# Dependencies and build output
 node_modules/
 dist/
+coverage/
+*.tsbuildinfo
+
+# Prisma's generated client. `npm install` and the Docker build create it; after a fresh clone run
+# `npm run db:generate`. It is machine-specific and large, so it does not belong in the repository.
+apps/api/src/generated/
+
+# Secrets and local configuration. .env.example is the template that IS committed.
 .env
 .env.*
 !.env.example
 .setup-credentials.txt
-coverage/
-uploads/
-*.log
-.DS_Store
-_backup/
+*.pem
+*.key
 
-# Local caches and build/test artifacts
-.npm-cache/
+# Stored staff photos and anything a test run writes
+uploads/
 uploads-test/
-*.tsbuildinfo
+
+# Local caches, scratch space and backups
+.npm-cache/
 tmp/
+_backup/
+*.log
 __pycache__/
 *.pyc
+
+# Development artefacts: preview images, exports and documents dropped in the project folder
+*.docx
+*.xlsx
+*.pptx
+*.pdf
+preview-*.png
+preview-*.svg
+process-flow.*
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

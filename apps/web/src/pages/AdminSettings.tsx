@@ -5,6 +5,7 @@ import {
   BACK_COLOR_VALUES, DEFAULT_LEVEL_COLOR_RULES, FRONT_TEMPLATE_COLORS, STAFF_LEVELS, STAFF_LEVEL_LABELS,
   type BackColor, type FrontTemplate, type LevelColorRule, type StaffLevel,
 } from '@kode/card-template';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@kode/shared';
 import { api } from '../lib/api.js';
 import { AdminDashboard } from './AdminDashboard.js';
 import { PromptDialog, type PromptField, type PromptValues } from '../components/PromptDialog.js';
@@ -24,7 +25,7 @@ type Settings = {
 };
 type Department = { id: number; name: string; active: boolean };
 type JobTitle = { id: number; name: string; departmentId: number; active: boolean; department: { name: string } | null };
-type AdminUser = { id: number; name: string; email: string; role: string; departmentId: number | null; department: { name: string } | null; active: boolean; createdAt: string };
+type AdminUser = { id: number; name: string; email: string; role: string; departmentId: number | null; department: { name: string } | null; active: boolean; mustChangePassword?: boolean; createdAt: string };
 type ActivityItem = { id: string; source: 'request' | 'admin' | 'email'; action: string; actorId?: number | null; actorRole?: string; status?: string; attempts?: number; lastError?: string | null; createdAt: string; entity?: string; entityId?: string | null; requestId?: number; request?: { id?: number; employeeId: string; firstName: string; lastName: string }; reason?: string | null };
 type CreateUser = { name: string; email: string; password: string; role: string; departmentId: string };
 
@@ -69,6 +70,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
   const [levelColors, setLevelColors] = useState<LevelColorRule[]>(orderRules(DEFAULT_LEVEL_COLOR_RULES));
   const [savingColors, setSavingColors] = useState(false);
   const [error, setError] = useState('');
+  const [createdNote, setCreatedNote] = useState('');
 
   async function refreshManagement() {
     try {
@@ -177,10 +179,17 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
 
 
   async function createUser(event: React.FormEvent) {
-    event.preventDefault(); setError('');
+    event.preventDefault(); setError(''); setCreatedNote('');
     try {
-      await api('/admin/users', { method: 'POST', body: JSON.stringify({ ...newUser, departmentId: newUser.departmentId ? Number(newUser.departmentId) : null }) });
-      setNewUser(emptyUser); await refreshManagement(); onAction('Portal account created.');
+      if (newUser.password && newUser.password.length < PASSWORD_MIN_LENGTH) { setError(`The password must have at least ${PASSWORD_MIN_LENGTH} characters.`); return; }
+      // An empty password box means "use the portal's default initial password".
+      const result = await api<{ initialPassword: string | null }>('/admin/users', { method: 'POST', body: JSON.stringify({ ...newUser, departmentId: newUser.departmentId ? Number(newUser.departmentId) : null }) });
+      setNewUser(emptyUser); await refreshManagement();
+      onAction('Portal account created.');
+      // Stays on screen (unlike the toast) so the Admin can pass the password on.
+      setCreatedNote(result.initialPassword
+        ? `Account created. Initial password: ${result.initialPassword}. They will choose their own at first sign-in.`
+        : 'Account created. They will choose their own password at first sign-in.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the account.')); }
   }
 
@@ -202,7 +211,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
   }
 
   async function resetPassword(user: AdminUser, password: string) {
-    if (password.length < 12) throw new Error('The temporary password must have at least 12 characters.');
+    if (password.length < PASSWORD_MIN_LENGTH) throw new Error(`The password must have at least ${PASSWORD_MIN_LENGTH} characters.`);
     setBusyUserId(user.id);
     try {
       await api(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ password }) });
@@ -252,17 +261,18 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       <form className="admin-create-form" onSubmit={createUser}>
         <AdminInput label={t('Full name')} value={newUser.name} onChange={(value) => setNewUser({ ...newUser, name: value })} required/>
         <AdminInput label={t('Email address')} type="email" value={newUser.email} onChange={(value) => setNewUser({ ...newUser, email: value })} required/>
-        <AdminInput label={t('Temporary password · 12+ characters')} type="password" value={newUser.password} onChange={(value) => setNewUser({ ...newUser, password: value })} required/>
+        <AdminInput label={t(`Initial password · optional, at least ${PASSWORD_MIN_LENGTH} characters`)} type="password" value={newUser.password} onChange={(value) => setNewUser({ ...newUser, password: value })} placeholder={t('Empty = the default initial password')}/>
         <label className="field"><span>{t('Portal role')}</span><select value={newUser.role} onChange={(event) => setNewUser({ ...newUser, role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
         <label className="field"><span>{t('Department')}</span><select value={newUser.departmentId} onChange={(event) => setNewUser({ ...newUser, departmentId: event.target.value })}><option value="">{t('No department')}</option>{departments.filter((department) => department.active).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
         <button className="primary-btn"><Plus size={15}/> {t('Add account')}</button>
       </form>
+      {createdNote && <div className="form-success" role="status"><span>{t(createdNote)}</span><button type="button" className="text-btn" onClick={() => setCreatedNote('')}>{t('Dismiss')}</button></div>}
       <div className="table-scroll"><table><thead><tr><th>{t('PERSON')}</th><th>{t('ROLE')}</th><th>{t('DEPARTMENT')}</th><th>{t('ACCESS')}</th><th></th></tr></thead><tbody>
         {users.map((user) => <tr key={user.id}><td><div className="employee-cell"><div className="employee-avatar">{user.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}</div><div><strong>{user.name}</strong><small>{user.email}</small></div></div></td>
           <td><select aria-label={t(`Role for ${user.name}`)} value={user.role} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></td>
           <td><select aria-label={t(`Department for ${user.name}`)} value={user.departmentId ?? ''} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { departmentId: event.target.value ? Number(event.target.value) : null })}><option value="">{t('No department')}</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
-          <td><span className={`status-pill ${user.active ? 'green' : 'orange'}`}><i/>{user.active ? 'Active' : 'Disabled'}</span></td>
-          <td><div className="admin-row-actions"><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Edit account', description: user.email, submitLabel: t('Save account'), fields: [{ name: 'name', label: 'Full name', value: user.name, minLength: 2, maxLength: 160 }, { name: 'email', label: 'Email address', value: user.email, maxLength: 254 }], onSubmit: (values) => editUser(user, values['name'] ?? '', values['email'] ?? '') })}>{t('Edit account')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Reset password', description: t(`A temporary password for ${user.name}. Tell them to change it after signing in.`), submitLabel: t('Set password'), fields: [{ name: 'password', label: t('Temporary password'), kind: 'password', minLength: 12, maxLength: 200, hint: 'At least 12 characters.' }], onSubmit: (values) => resetPassword(user, values['password'] ?? '') })}>{t('Reset password')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => void updateUser(user, { active: !user.active })}>{user.active ? 'Disable' : 'Enable'}</button></div></td></tr>)}
+          <td><span className={`status-pill ${user.active ? 'green' : 'orange'}`}><i/>{t(user.active ? 'Active' : 'Disabled')}</span>{user.mustChangePassword && <span className="status-pill blue password-pending" title={t('Signs in with a temporary password and must choose their own.')}><i/>{t('Temporary password')}</span>}</td>
+          <td><div className="admin-row-actions"><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Edit account', description: user.email, submitLabel: t('Save account'), fields: [{ name: 'name', label: 'Full name', value: user.name, minLength: 2, maxLength: 160 }, { name: 'email', label: 'Email address', value: user.email, maxLength: 254 }], onSubmit: (values) => editUser(user, values['name'] ?? '', values['email'] ?? '') })}>{t('Edit account')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Reset password', description: t(`A temporary password for ${user.name}. They will be signed out and asked to choose their own at the next sign-in.`), submitLabel: t('Set password'), fields: [{ name: 'password', label: t('Temporary password'), kind: 'password', minLength: PASSWORD_MIN_LENGTH, maxLength: PASSWORD_MAX_LENGTH, hint: `At least ${PASSWORD_MIN_LENGTH} characters.` }], onSubmit: (values) => resetPassword(user, values['password'] ?? '') })}>{t('Reset password')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => void updateUser(user, { active: !user.active })}>{user.active ? 'Disable' : 'Enable'}</button></div></td></tr>)}
         {!users.length && <tr><td colSpan={5} className="empty-state">{t('No accounts are available yet.')}</td></tr>}
       </tbody></table></div>
     </section>
@@ -317,8 +327,8 @@ function AdminField({ label, type, value, onChange, placeholder }: { label: stri
 }
 
 /// A password field gets the show/hide eye; every other type is a plain input.
-function AdminInput({ label, value, onChange, type = 'text', required }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean }) {
-  const props = { value, required, onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value) };
+function AdminInput({ label, value, onChange, type = 'text', required, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; placeholder?: string }) {
+  const props = { value, required, placeholder, onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value) };
   return <label className="field"><span>{label}</span>{type === 'password' ? <PasswordInput {...props} autoComplete="new-password"/> : <input type={type} {...props}/>}</label>;
 }
 

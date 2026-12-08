@@ -14,8 +14,8 @@ import { z } from 'zod';
 import { Role } from '../src/generated/prisma/enums.js';
 import { prisma } from '../src/db/prisma.js';
 
-/** Same rule the Admin user form uses. */
-const passwordSchema = z.string().min(12).max(200);
+/** Same rule the Admin user form uses (at least 6 characters). */
+const passwordSchema = z.string().min(6).max(200);
 
 async function main(): Promise<void> {
   const email = (process.argv[2] ?? process.env.INITIAL_ADMIN_EMAIL ?? '').trim().toLowerCase();
@@ -26,7 +26,7 @@ async function main(): Promise<void> {
   }
   const checked = passwordSchema.safeParse(password);
   if (!checked.success) {
-    throw new Error('The password must be between 12 and 200 characters. Set INITIAL_ADMIN_PASSWORD or pass it as the second argument.');
+    throw new Error('The password must be between 6 and 200 characters. Set INITIAL_ADMIN_PASSWORD or pass it as the second argument.');
   }
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });

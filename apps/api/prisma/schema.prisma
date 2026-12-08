@@ -82,6 +82,9 @@ model User {
   department      Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   active          Boolean       @default(true)
   failedLoginCount Int          @default(0)
+  /// Set when an account gets a password someone else chose (a new account, or an Admin reset).
+  /// While it is true the portal lets the person do nothing but choose their own password.
+  mustChangePassword Boolean     @default(false)
   lockedUntil     DateTime?
   requests        CardRequest[] @relation("CoordinatorRequests")
   createdAt       DateTime      @default(now())

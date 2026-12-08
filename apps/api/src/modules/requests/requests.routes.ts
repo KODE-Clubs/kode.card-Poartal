@@ -38,13 +38,15 @@ import { requestsController as c } from './requests.controller.js';
 export const requestRouter = Router();
 
 /** Photos are held in memory only long enough to be checked and re-encoded; one file per call. */
-const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.MAX_UPLOAD_BYTES, files: 1 } });
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.MAX_UPLOAD_BYTES, files: 1, fields: 10, parts: 12, fieldSize: 64 * 1024 } });
 
 const coordinator = requireRoles(Role.COORDINATOR, Role.ADMIN);
 const hr = requireRoles(Role.HR, Role.ADMIN);
 const marketing = requireRoles(Role.MARKETING, Role.ADMIN);
 const it = requireRoles(Role.IT, Role.ADMIN);
 const admin = requireRoles(Role.ADMIN);
+/** Only these roles ever store a photo, so nobody else gets to push a 25 MB file into memory. */
+const photoUploader = requireRoles(Role.COORDINATOR, Role.MARKETING, Role.ADMIN);
 
 requestRouter.use(requireAuth);
 
@@ -58,7 +60,7 @@ requestRouter.post('/print-file', it, c.printFile);
 
 requestRouter.patch('/:id', coordinator, c.coordinatorEdit);
 requestRouter.get('/:id', c.detail);
-requestRouter.post('/:id/photo', uploadLimit, photoUpload.single('photo'), c.uploadPhoto);
+requestRouter.post('/:id/photo', photoUploader, uploadLimit, photoUpload.single('photo'), c.uploadPhoto);
 requestRouter.get('/:id/photo', c.downloadPhoto);
 requestRouter.get('/:id/print', it, c.printOne);
 requestRouter.post('/:id/submit', coordinator, c.submit);

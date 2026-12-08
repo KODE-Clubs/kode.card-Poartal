@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
 import { renderPrintDocument } from '@kode/card-template';
 import { loadEmbeddedFonts } from '@kode/card-template/node';
 import { RequestStatus } from '../../generated/prisma/client.js';
@@ -18,6 +19,20 @@ const POINTS_PER_MM = 72 / 25.4;
 const PAGE_WIDTH_MM = 56;
 const PAGE_HEIGHT_MM = 87.6;
 const SIZE_TOLERANCE_MM = 0.5;
+/// The photo box is 47 x 50 mm, which is 1110 x 1181 pixels at 600 DPI: twice what print needs.
+/// Stored originals keep their full size (up to 25 MB), so each one is scaled down to this before
+/// it goes into the print document. Without it, 50 large photos made a single PDF request hold
+/// hundreds of megabytes of base64 text, enough to run the API out of memory.
+const PRINT_PHOTO_MAX = { width: 1110, height: 1181 };
+
+async function printPhotoBase64(storageKey: string): Promise<string> {
+  const original = await readFile(absoluteStoragePath(storageKey));
+  const scaled = await sharp(original)
+    .resize({ ...PRINT_PHOTO_MAX, fit: 'outside', withoutEnlargement: true })
+    .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+  return scaled.toString('base64');
+}
 
 /// Builds the print-ready PDF for one or more cards, on demand.
 ///
@@ -37,7 +52,7 @@ export async function buildCardPdf(ids: readonly number[]): Promise<{ pdf: Buffe
   const cards = await Promise.all(requests.map(async (request) => {
     const photoAsset = await currentPhoto(request.id);
     if (!photoAsset) throw new AppError('PHOTO_REQUIRED', `${request.firstName} ${request.lastName} has no staff photo.`);
-    const photo = (await readFile(absoluteStoragePath(photoAsset.storageKey))).toString('base64');
+    const photo = await printPhotoBase64(photoAsset.storageKey);
     return {
       data: {
         firstName: request.firstName,

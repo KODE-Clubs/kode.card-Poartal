@@ -27,8 +27,13 @@ const STATUS_MESSAGES: Record<number, string> = {
   413: 'The file is too large.',
   429: 'Too many attempts. Please wait a few minutes and try again.',
 };
+/// Fired when the API says this account must change its password first (an Admin reset it while
+/// the person was signed in). The shell listens and swaps to the change-password screen.
+export const PASSWORD_CHANGE_EVENT = 'portal:password-change-required';
+
 async function readApiError(response: Response, fallback: string): Promise<Error> {
   const body = await response.json().catch(() => null) as ApiErrorBody | null;
+  if (body?.error?.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event(PASSWORD_CHANGE_EVENT));
   let message = body?.error?.message ?? STATUS_MESSAGES[response.status]
     ?? (response.status >= 500 ? 'The portal had a problem on its side. Please try again in a moment.' : fallback);
   const details = (body?.error?.details ?? []).map((detail) => detail.message).filter((text) => text !== message);
@@ -77,11 +82,18 @@ export async function apiDownload(path: string, init: RequestInit = {}, filename
   URL.revokeObjectURL(url);
 }
 
+export type PortalUser = { id: number; name: string; email: string; role: string; departmentId: number | null; mustChangePassword?: boolean };
+
 export async function login(email: string, password: string) {
   await csrf();
-  const result = await api<{ user: { id: number; name: string; email: string; role: string; departmentId: number | null }; csrfToken: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  const result = await api<{ user: PortalUser; csrfToken: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
   csrfToken = result.csrfToken;
   return result.user;
+}
+
+/// The signed-in person changes their own password. Other sessions of the account are signed out.
+export async function changePassword(currentPassword: string, newPassword: string) {
+  return api<{ user: PortalUser }>('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
 }
 
 export async function logout() { await api('/auth/logout', { method: 'POST', body: '{}' }); }

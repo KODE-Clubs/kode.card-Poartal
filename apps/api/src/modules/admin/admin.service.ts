@@ -9,6 +9,8 @@
  *  - The portal always keeps at least one active Admin: the last one cannot be disabled or demoted.
  *  - Users and job titles can only be attached to an ACTIVE department.
  *  - A department cannot hold the same job title twice.
+ *  - A password the Admin sets (a new account's, or a reset) is temporary: the person must choose
+ *    their own at the next sign-in, and a reset signs them out of every open session.
  */
 import argon2 from 'argon2';
 import { NotificationStatus, RequestStatus, Role } from '../../generated/prisma/client.js';
@@ -17,6 +19,8 @@ import { BACK_COLOR_VALUES, FRONT_TEMPLATE_COLORS, STAFF_LEVELS, STAFF_LEVEL_LAB
 import type { z } from 'zod';
 import { AppError } from '../../common/errors/app-error.js';
 import { createModuleLogger } from '../../config/logger.js';
+import { env } from '../../config/env.js';
+import { authRepository } from '../auth/auth.repository.js';
 import { levelColorRules } from '../cards/theme.service.js';
 import { normalizeSettings, portalSettings } from './settings.service.js';
 import { adminRepository as repo } from './admin.repository.js';
@@ -83,16 +87,19 @@ export const adminService = {
 
   async createUser(actorId: number, input: CreateUserInput) {
     if (input.departmentId) await assertActiveDepartment(input.departmentId);
-    // The plain password is not a column, so it is taken out before the rest is written.
+    // The plain password is not a column, so it is taken out before the rest is written. With no
+    // password given, the account starts with the portal's default one.
     const { password, ...fields } = input;
-    const passwordHash = await hashPassword(password);
+    const usesDefault = !password;
+    const passwordHash = await hashPassword(password || env.DEFAULT_USER_PASSWORD);
     const user = await repo.transaction(async (tx) => {
-      const created = await repo.createUser(tx, { ...fields, email: input.email.toLowerCase(), passwordHash });
+      const created = await repo.createUser(tx, { ...fields, email: input.email.toLowerCase(), passwordHash, mustChangePassword: true });
       await repo.audit(tx, { actorId, actorRole: Role.ADMIN, action: 'ADMIN_USER_CREATED', entity: 'User', entityId: String(created.id), after: { name: created.name, email: created.email, role: created.role, departmentId: created.departmentId, active: created.active } });
       return created;
     });
-    log.info({ actorId, userId: user.id, role: user.role }, 'User created');
-    return user;
+    log.info({ actorId, userId: user.id, role: user.role, defaultPassword: usesDefault }, 'User created');
+    // The Admin is shown the default password once, so they can pass it on to the person.
+    return { user, initialPassword: usesDefault ? env.DEFAULT_USER_PASSWORD : null };
   },
 
   async updateUser(actorId: number, userId: number, input: UpdateUserInput) {
@@ -102,7 +109,12 @@ export const adminService = {
     if (input.role) fields.role = input.role;
     if (input.active !== undefined) fields.active = input.active;
     if (input.departmentId !== undefined) fields.department = input.departmentId ? { connect: { id: input.departmentId } } : { disconnect: true };
-    if (input.password) fields.passwordHash = await hashPassword(input.password);
+    if (input.password) {
+      fields.passwordHash = await hashPassword(input.password);
+      fields.mustChangePassword = true;
+      fields.failedLoginCount = 0;
+      fields.lockedUntil = null;
+    }
 
     const user = await repo.transaction(async (tx) => {
       const before = await repo.findUserOrThrow(tx, userId);
@@ -118,6 +130,8 @@ export const adminService = {
       await repo.audit(tx, { actorId, actorRole: Role.ADMIN, action: input.password ? 'ADMIN_USER_UPDATED_PASSWORD' : 'ADMIN_USER_UPDATED', entity: 'User', entityId: String(updated.id), before: asJson(before), after: asJson(updated) });
       return updated;
     });
+    // A reset or a disabled account ends every session the person still has open.
+    if (input.password || input.active === false) await authRepository.endSessions(userId);
     log.info({ actorId, userId, changed: Object.keys(input).map((key) => key === 'password' ? 'password(reset)' : key) }, 'User updated');
     return user;
   },

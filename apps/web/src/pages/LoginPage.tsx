@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput.js';
-import { login } from '../lib/api.js';
+import { login, type PortalUser } from '../lib/api.js';
 import logoUrl from '../assets/kode-logo.png';
 import { useLanguage } from '../lib/i18n.js';
 import { LanguageSwitch } from '../components/LanguageSwitch.js';
 
-export function LoginPage({ onLogin }: { onLogin: (user: { id: number; name: string; email: string; role: string; departmentId: number | null }) => void }) {
-  const [email, setEmail] = useState('admin@kode.local');
+export function LoginPage({ onLogin }: { onLogin: (user: PortalUser) => void }) {
+  // Empty on purpose: pre-filling the Admin's address told anyone who opened the page which
+  // account to try.
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
