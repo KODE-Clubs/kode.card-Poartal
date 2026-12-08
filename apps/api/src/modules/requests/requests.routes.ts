@@ -10,17 +10,17 @@
  *   POST   /print-file             one PDF for many cards                   IT, ADMIN
  *   PATCH  /:id                    coordinator fixes a draft/returned one   COORDINATOR, ADMIN
  *   GET    /:id                    one request with history                 any role (view rules apply)
- *   POST   /:id/photo              upload the employee's photo              COORDINATOR, ADMIN
+ *   POST   /:id/photo              upload a photo                           COORDINATOR, MARKETING, ADMIN
  *   GET    /:id/photo              download a photo                         any role (view rules apply)
  *   GET    /:id/print              one card's PDF                           IT, ADMIN
  *   POST   /:id/submit             send to HR                               COORDINATOR, ADMIN
  *   PATCH  /:id/hr                 HR corrects in place                     HR, ADMIN
  *   PATCH  /:id/it                 IT corrects a card waiting to print      IT, ADMIN
- *   POST   /:id/hr/approve         HR approves → photo is prepared → IT     HR, ADMIN
+ *   POST   /:id/hr/approve         HR → Marketing                           HR, ADMIN
  *   POST   /:id/hr/return          HR sends it back                         HR, ADMIN
- *   POST   /:id/hr/retry-photo     try a failed photo step again            HR, ADMIN
+ *   POST   /:id/marketing/send     Marketing → IT                           MARKETING, ADMIN
+ *   POST   /:id/marketing/return   Marketing sends it back                  MARKETING, ADMIN
  *   POST   /:id/print              mark printed                             IT, ADMIN
- *   POST   /:id/it/return          IT sends it back instead of printing     IT, ADMIN
  *   POST   /:id/admin/return       Admin sends it back from any stage       ADMIN
  *
  * Fixed paths (/card-theme, /departments, …) are registered before `/:id`, otherwise Express
@@ -41,6 +41,7 @@ const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize
 
 const coordinator = requireRoles(Role.COORDINATOR, Role.ADMIN);
 const hr = requireRoles(Role.HR, Role.ADMIN);
+const marketing = requireRoles(Role.MARKETING, Role.ADMIN);
 const it = requireRoles(Role.IT, Role.ADMIN);
 const admin = requireRoles(Role.ADMIN);
 
@@ -64,8 +65,8 @@ requestRouter.post('/:id/submit', coordinator, c.submit);
 requestRouter.patch('/:id/hr', hr, c.hrEdit);
 requestRouter.post('/:id/hr/approve', hr, c.hrApprove);
 requestRouter.post('/:id/hr/return', hr, c.hrReturn);
-requestRouter.post('/:id/hr/retry-photo', hr, c.hrRetryPhoto);
+requestRouter.post('/:id/marketing/send', marketing, c.marketingSend);
+requestRouter.post('/:id/marketing/return', marketing, c.marketingReturn);
 requestRouter.patch('/:id/it', it, c.itEdit);
 requestRouter.post('/:id/print', it, c.markPrinted);
-requestRouter.post('/:id/it/return', it, c.itReturn);
 requestRouter.post('/:id/admin/return', admin, c.adminReturn);

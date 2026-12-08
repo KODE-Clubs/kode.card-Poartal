@@ -5,5 +5,3 @@ node_modules
 .env
 uploads
 _backup
-**/__pycache__
-.pytest_cache

@@ -23,7 +23,7 @@ test('a fix-and-resubmit edit needs the version, at least one field and nothing 
 });
 
 const validSettings = {
-  recipients: { hr: 'hr@example.com', it: 'it@example.com', admin: '' },
+  recipients: { hr: 'hr@example.com', marketing: 'design@example.com', it: 'it@example.com', admin: '' },
   mailFrom: 'cards@example.com',
   publicBaseUrl: 'https://cards.example.com', notificationsEnabled: true, remindersEnabled: true,
   reminderHours: 48, hrMayEdit: true, workflowEndpoints: { eventRouter: '/webhook/portal-events' },
@@ -36,8 +36,7 @@ test('Admin settings accept safe internal webhook paths and reject external dest
 });
 
 test('each stage has its own recipient address and nothing else is accepted in its place', () => {
-  assert.deepEqual(RECIPIENT_STAGES, ['hr', 'it', 'admin']);
-  assert.equal(settingsSchema.safeParse({ ...validSettings, recipients: { ...validSettings.recipients, marketing: 'design@example.com' } }).success, false, 'Marketing is no longer a stage');
+  assert.deepEqual(RECIPIENT_STAGES, ['hr', 'marketing', 'it', 'admin']);
   assert.equal(settingsSchema.safeParse({ ...validSettings, recipients: { ...validSettings.recipients, it: 'not-an-address' } }).success, false, 'a stage address must be an email address');
   assert.equal(settingsSchema.safeParse({ ...validSettings, recipients: { ...validSettings.recipients, groupMailbox: 'cards@example.com' } }).success, false, 'the old shared mailbox field is gone');
   const withoutRecipients: Record<string, unknown> = { ...validSettings };
@@ -48,7 +47,7 @@ test('each stage has its own recipient address and nothing else is accepted in i
 test('settings written before the per-stage split still name the same people', () => {
   // A portal configured in Phase A to C stored one shared mailbox and an Admin address.
   const legacy = normalizeSettings({ groupMailbox: 'cards@example.com', adminEmail: 'admin@example.com', mailFrom: 'cards@example.com', reminderHours: 24 });
-  assert.deepEqual(legacy.recipients, { hr: 'cards@example.com', it: 'cards@example.com', admin: 'admin@example.com' });
+  assert.deepEqual(legacy.recipients, { hr: 'cards@example.com', marketing: 'cards@example.com', it: 'cards@example.com', admin: 'admin@example.com' });
   assert.equal(legacy.reminderHours, 24);
   assert.equal(legacy.hrMayEdit, true, 'HR editing stays on unless it was switched off');
   assert.equal(legacy.workflowEndpoints.eventRouter, '/webhook/portal-events');
@@ -57,7 +56,7 @@ test('settings written before the per-stage split still name the same people', (
   assert.equal(split.recipients.it, 'it@example.com');
   assert.equal(split.recipients.hr, 'cards@example.com');
   // Nonsense in the stored row never crashes the portal.
-  assert.deepEqual(normalizeSettings(null).recipients, { hr: '', it: '', admin: '' });
+  assert.deepEqual(normalizeSettings(null).recipients, { hr: '', marketing: '', it: '', admin: '' });
   assert.equal(normalizeSettings({ reminderHours: 5000 }).reminderHours, 48, 'an impossible interval falls back to the default');
 });
 

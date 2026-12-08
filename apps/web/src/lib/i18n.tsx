@@ -11,16 +11,14 @@
  * Keying the table by the English sentence also means the code stays readable. `t('Sign in')`
  * says what the button says; `t('auth.signin.button')` would not.
  *
- * Arabic is written right to left, but the PAGE keeps its layout. Switching the language sets `lang`
- * on the page and leaves `dir` alone: the sidebar stays on the left, cards and tables stay where they
- * are, and only the writing changes (`rtl.css`: the Arabic font, each text run reading right to left,
- * wider boxes for the longer Arabic words). This was the owner's choice on 28 November 2026, after the
- * first version mirrored the whole screen.
+ * Arabic is written right to left. Switching the language sets `dir="rtl"` on the page itself, so
+ * the browser mirrors the whole layout: the sidebar moves to the right, text aligns right, and
+ * padding and margins written with `inline-start`/`inline-end` follow. Anything still written as
+ * `left`/`right` in the stylesheet is mirrored by the rules in `rtl.css`.
  *
  * The choice is kept in this browser's localStorage, so a person picks their language once.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AR_MESSAGES } from './i18n-messages';
 
 export type Language = 'en' | 'ar';
 export const LANGUAGE_KEY = 'kode-language';
@@ -39,11 +37,13 @@ const AR: Record<string, string> = {
   // Statuses, queue counters and the dashboard's first metric.
   'Draft': 'مسودة',
   'HR Review': 'مراجعة الموارد البشرية',
+  'Marketing Review': 'مراجعة التسويق',
   'Sent to Print': 'أُرسل للطباعة',
   'Returned to you': 'أُعيد إليك',
   'Needs attention': 'يحتاج إلى متابعة',
   'Total requests': 'إجمالي الطلبات',
   'HR review queue': 'قائمة مراجعة الموارد البشرية',
+  'Photo queue': 'قائمة الصور',
   'IT card queue': 'قائمة بطاقات تقنية المعلومات',
   'request': 'طلب',
   'requests': 'طلبات',
@@ -71,6 +71,7 @@ const AR: Record<string, string> = {
   'New request': 'طلب جديد',
   'My requests': 'طلباتي',
   'HR review': 'مراجعة الموارد البشرية',
+  'Photo workbench': 'معالجة الصور',
   'Print queue': 'قائمة الطباعة',
   'Archive': 'الأرشيف',
   'Admin console': 'لوحة المسؤول',
@@ -104,6 +105,7 @@ const AR: Record<string, string> = {
   'Enter the employee details and photo, then send the request to HR.': 'اكتب بيانات الموظف وارفع الصورة، وبعدين ابعت الطلب للموارد البشرية.',
   'Follow every request you submitted, from review to printed card.': 'تابع كل طلب بعتّه، من المراجعة لحد طباعة الكارنيه.',
   'Review requests and return them with a clear reason when changes are needed.': 'راجع الطلبات وارجّعها بسبب واضح لو محتاجة تعديل.',
+  'Prepare approved staff photos for the final ID card.': 'جهّز صور الموظفين المعتمدة للكارنيه النهائي.',
   'Find the cards you are printing, download them as one PDF, then mark them printed.': 'دوّر على الكارنيهات اللي بتطبعها، نزّلها في ملف PDF واحد، وبعدين علّم إنها اتطبعت.',
   'Search printed cards and rebuild a PDF for an authorized reprint.': 'ابحث في الكارنيهات المطبوعة واعمل ملف PDF تاني لإعادة طباعة معتمدة.',
   'Manage people, workflow settings, and portal activity.': 'إدارة المستخدمين وإعدادات سير العمل ونشاط البوابة.',
@@ -152,6 +154,7 @@ const AR: Record<string, string> = {
   'Select level': 'اختر الدرجة',
   'Employee photo': 'صورة الموظف',
   'Choose photo': 'اختر صورة',
+  'JPG or PNG, up to 5 MB. Minimum 470 × 500 pixels; crop is 47:50.': 'JPG أو PNG، حتى ٥ ميجابايت. الحد الأدنى ٤٧٠ × ٥٠٠ بكسل، ونسبة القص ٤٧:٥٠.',
   'Fields marked with': 'الحقول المعلّمة بـ',
   'are required': 'مطلوبة',
   'Save draft': 'حفظ كمسودة',
@@ -193,6 +196,9 @@ const AR: Record<string, string> = {
   'Search archive': 'ابحث في الأرشيف',
   'Search a printed card. IT can rebuild the PDF for an authorized reprint.': 'ابحث عن كارنيه مطبوع. الـ IT يقدر يعمل الملف تاني لإعادة طباعة معتمدة.',
   'Reprint': 'إعادة طباعة',
+  'Original photo': 'الصورة الأصلية',
+  'Download original': 'تنزيل الأصلية',
+  'Edited photo saved': 'تم حفظ الصورة المعدّلة',
   'Refresh': 'تحديث',
   'Loading the dashboard…': 'جارٍ تحميل اللوحة…',
   'Recent card requests': 'أحدث طلبات الكارنيهات',
@@ -217,7 +223,7 @@ const AR: Record<string, string> = {
   'Every job title belongs to one department. Coordinators can only choose the titles of the department they pick.': 'كل مسمى وظيفي بيتبع قسم واحد. المنسّق بيختار من مسميات القسم اللي اختاره بس.',
   'Rename': 'إعادة تسمية',
   'Card colours by staff level': 'ألوان الكارنيه حسب الدرجة',
-  'The level a coordinator picks decides the printed colours. A card that is already with HR or IT keeps the colours it was submitted with.': 'الدرجة اللي بيختارها المنسّق هي اللي بتحدد ألوان الطباعة. والكارنيه اللي خلاص مع الموارد البشرية أو الـ IT بيفضل بألوانه وقت الإرسال.',
+  'The level a coordinator picks decides the printed colours. A card that is already with HR, Marketing or IT keeps the colours it was submitted with.': 'الدرجة اللي بيختارها المنسّق هي اللي بتحدد ألوان الطباعة. والكارنيه اللي خلاص مع الموارد البشرية أو التسويق أو الـ IT بيفضل بألوانه وقت الإرسال.',
   'Front template': 'تصميم الوجه',
   'Back colour': 'لون الظهر',
   'Email delivery': 'إرسال البريد',
@@ -253,6 +259,7 @@ const AR: Record<string, string> = {
   'Check the employee details and the front of the card, then approve, correct, or return with a reason.': 'راجع بيانات الموظف ووجه الكارنيه، وبعدين اعتمد أو صحّح أو رجّع بسبب واضح.',
   'Daily reminder workflow': 'تذكير يومي تلقائي',
   'Department name': 'اسم القسم',
+  'Download the original, retouch it if it needs it, upload it back, then send the card on. Retouching is optional: Send works either way, and the card crops the photo to 47:50 itself.': 'نزّل الصورة الأصلية، عدّلها لو محتاجة، ارفعها تاني، وبعدين ابعت الكارنيه. التعديل اختياري: الإرسال شغال في الحالتين، والكارنيه بيقص الصورة على ٤٧:٥٠ لوحده.',
   'Email workflow notifications': 'إشعارات البريد التلقائية',
   'Full name': 'الاسم بالكامل',
   'Follow your staff card requests through each step. A request that comes back can be corrected here and sent on again.': 'تابع طلبات الكارنيهات خطوة بخطوة. والطلب اللي يرجع ينفع يتصحّح هنا ويتبعت تاني.',
@@ -261,6 +268,7 @@ const AR: Record<string, string> = {
   'In progress': 'جارٍ العمل عليه',
   'Moving through the workflow': 'بيتنقل في مراحل العمل',
   'Needs HR review': 'محتاج مراجعة الموارد البشرية',
+  'No photos are waiting for Marketing.': 'مفيش صور منتظرة التسويق.',
   'No requests are waiting for HR review.': 'مفيش طلبات منتظرة مراجعة الموارد البشرية.',
   'Public portal URL': 'رابط البوابة',
   'Requests available to your role': 'الطلبات المتاحة لدورك',
@@ -271,45 +279,6 @@ const AR: Record<string, string> = {
   'Waiting for approval': 'في انتظار الاعتماد',
   'You have not submitted any requests yet.': 'لسه مبعتّش أي طلبات.',
   'Email events go to n8n over a signed private route. The card PDF is built inside the portal when IT asks for it, so there is no build workflow to watch. SMTP credentials and signing keys stay in deployment secrets.': 'أحداث البريد بتروح لـ n8n على مسار خاص موقّع. وملف الكارنيه بيتعمل جوه البوابة لما الـ IT يطلبه، فمفيش عملية بناء تتابعها. وبيانات SMTP ومفاتيح التوقيع بتفضل في إعدادات النظام.',
-
-  // ---- The automatic photo step (26 November 2026) -------------------------------------------
-  // Marketing used to cut out the photo and set the background by hand. The portal does it itself
-  // now, the moment HR approves, so these are the words for a step nobody stands at.
-  'Photo prep': 'تجهيز الصورة',
-  'Preparing the photo': 'جاري تجهيز الصورة',
-  'Photo needs attention': 'الصورة محتاجة متابعة',
-  'Approve': 'اعتماد',
-  'Try the photo again': 'جرّب الصورة تاني',
-  'Check the employee details and the front of the card, then approve, correct, or return with a reason. Approving prepares the card photo and sends it straight to IT.': 'راجع بيانات الموظف ووش الكارنيه، وبعدين اعتمد أو صحّح أو أرجّع الطلب مع السبب. الاعتماد بيجهّز صورة الكارنيه ويبعتها على طول للـ IT.',
-  'Approve a request and its photo is prepared automatically and sent to IT. Return it with a clear reason when changes are needed.': 'لما تعتمد طلب، صورته بتتجهّز أوتوماتيك وبتتبعت للـ IT. ورجّعه بسبب واضح لما يحتاج تعديل.',
-  'Find the cards you are printing, download them as one PDF, then mark them printed. Send one back if the photo is not good enough to print.': 'دوّر على الكارنيهات اللي بتطبعها، نزّلهم في ملف PDF واحد، وبعدين علّمهم مطبوعة. ورجّع أي واحد لو صورته مش كفاية للطباعة.',
-  'JPG, PNG or WebP. Take it face-on, head and shoulders in the frame. The portal removes the background and sizes it for the card itself.': 'JPG أو PNG أو WebP. صوّرها من الأمام والراس والكتاف داخل الكادر. البوابة هي اللي بتشيل الخلفية وتظبّط المقاس للكارنيه.',
-
-  // IT sends a card back instead of printing it: the last look at the photo, now that there is
-  // nobody between HR and the printer.
-  'Send back': 'إرجاع',
-  'Send back request': 'إرجاع الطلب',
-  'Say what is wrong with the card, so it can be fixed in one go.': 'اكتب إيه الغلط في الكارنيه، علشان يتصلّح من أول مرة.',
-  'The coordinator': 'المنسّق',
-  'HR': 'الموارد البشرية',
-  'For a problem with the photo: they can upload a better one.': 'لو المشكلة في الصورة: هو يقدر يرفع صورة أحسن.',
-  'For a problem with the details HR approved.': 'لو المشكلة في البيانات اللي الموارد البشرية اعتمدتها.',
-
-  // What the photo service itself says about a photo. These sentences are written in the service
-  // (services/photo-prep/photo_prep/quality_check.py) and shown to the coordinator word for word, so they are
-  // translated here by their exact English text.
-  'More than one person is in that photo. Use a photo of the employee on their own.': 'في أكتر من شخص في الصورة. استخدم صورة الموظف لوحده.',
-  'That photo is too blurry to print. Hold the camera still and take it again.': 'الصورة مش واضحة للطباعة. ثبّت الكاميرا وصوّرها تاني.',
-  'That photo does not have enough detail to print a card from. Take it again from closer, or send the full-size file rather than a copy sent through chat.': 'الصورة مفيهاش تفاصيل كفاية لطباعة كارنيه. صوّرها تاني من أقرب، أو ابعت الملف بمقاسه الأصلي مش نسخة متبعوتة على الشات.',
-  'Nobody could be picked out from the background in that photo. Use a photo of the employee, face-on, in good light.': 'مش قادرين نفرّق الشخص عن الخلفية في الصورة دي. استخدم صورة للموظف من الأمام وإضاءتها كويسة.',
-  'The top of the head is cut off in that photo. Leave some space above the head.': 'أعلى الراس مقطوع في الصورة دي. سيب مساحة فوق الراس.',
-  'The head is very close to the side of that photo. Leave some space around the head.': 'الراس قريبة قوي من حرف الصورة. سيب مساحة حواليها.',
-  'The face could not be found automatically, so the brightness is a best guess. Check the photo before approving.': 'ماقدرناش نلاقي الوش أوتوماتيك، فالإضاءة تقديرية. راجع الصورة قبل الاعتماد.',
-  'That photo is a little soft, so the card may look slightly less sharp than usual.': 'الصورة مش حادة شوية، فممكن الكارنيه يطلع أقل حدّة من المعتاد.',
-  'Nobody could be separated from the background in that photo.': 'مش قادرين نفصل الشخص عن الخلفية في الصورة دي.',
-  'That image is too large to process.': 'الصورة أكبر من اللي ينفع نعالجه.',
-  'The photo will be enlarged to fit the card, so it may look a little soft in print.': 'الصورة هتتكبّر علشان تناسب الكارنيه، فممكن تطلع مش حادة شوية في الطباعة.',
-  'There may be a cap, a hood or something else on the head. Check before approving.': 'يمكن يكون في كاب أو هود أو حاجة على الراس. راجعها قبل الاعتماد.',
 };
 
 type Translate = (text: string) => string;
@@ -325,43 +294,7 @@ let currentLanguage: Language = 'en';
 
 /// Translate one line. Safe to call from anywhere, component or not.
 export function t(text: string): string {
-  if (currentLanguage !== 'ar' || !text) return text;
-  return TABLE[text] ?? fromTemplate(text) ?? (text.includes('\n') ? text.split('\n').map(translateLine).join('\n') : text);
-}
-
-/// Everything the portal can say in Arabic: the labels above and the messages in their own file.
-const TABLE: Record<string, string> = { ...AR, ...AR_MESSAGES };
-
-/// A key written with `{name}` stands for any text there, so one line covers "Request #12 submitted
-/// to HR." and "Request #407 submitted to HR.". Built once, from the keys that contain a brace.
-const TEMPLATES = Object.keys(TABLE).filter((key) => /\{[a-z]+\}/.test(key))
-  // The line with the most fixed words in it is tried first, so "Request #{id}" cannot swallow a longer sentence.
-  .sort((a, b) => b.replace(/\{[a-z]+\}/g, '').length - a.replace(/\{[a-z]+\}/g, '').length)
-  .map((key) => {
-  const names: string[] = [];
-  const pattern = key.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{([a-z]+)\}/g, (_match, name: string) => { names.push(name); return '(.+?)'; });
-  return { regex: new RegExp(`^${pattern}$`), names, arabic: TABLE[key]! };
-});
-
-function fromTemplate(text: string): string | undefined {
-  for (const template of TEMPLATES) {
-    const found = template.regex.exec(text);
-    if (!found) continue;
-    // The pieces that were carried over are translated too: a status name, a stage name.
-    return template.names.reduce((line, name, index) => line.replaceAll(`{${name}}`, translateWord(found[index + 1] ?? '')), template.arabic);
-  }
-  return undefined;
-}
-
-function translateWord(text: string): string {
-  return TABLE[text] ?? text;
-}
-
-/// One line of a message that came as several: a bullet keeps its dot, the rest is translated.
-function translateLine(line: string): string {
-  const bullet = line.startsWith('• ') ? '• ' : '';
-  const body = bullet ? line.slice(2) : line;
-  return bullet + (TABLE[body] ?? fromTemplate(body) ?? body);
+  return currentLanguage === 'ar' ? AR[text] ?? text : text;
 }
 
 /// True while the portal is in Arabic, for the few places that need to know.
@@ -387,11 +320,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return stored;
   });
 
-  // The page carries the language (the font and the text direction in rtl.css follow it, and it
-  // makes screen readers speak Arabic); the layout direction stays left to right.
+  // The page itself carries the language and the writing direction, so the browser mirrors the
+  // layout and reads the text correctly aloud.
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.documentElement.dir = 'ltr';   // the layout never mirrors; see the note at the top of this file
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
   const setLang = useCallback((next: Language) => {

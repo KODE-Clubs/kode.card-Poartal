@@ -17,7 +17,3 @@ uploads-test/
 tmp/
 __pycache__/
 *.pyc
-
-# Local preview and process-flow images
-/preview-dashboard.*
-/process-flow.*

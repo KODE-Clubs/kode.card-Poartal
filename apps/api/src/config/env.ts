@@ -30,21 +30,11 @@ export const envSchema = z.object({
   /// Fallback recipient addresses, one per stage, for a deployment that has not filled them in
   /// through the Admin console yet (addendum v2, section 4). The Admin values always win.
   MAIL_TO_HR: optionalEmail,
+  MAIL_TO_MARKETING: optionalEmail,
   MAIL_TO_IT: optionalEmail,
   MAIL_TO_ADMIN: optionalEmail,
   /// The shared mailbox every portal email is sent from.
   MAIL_FROM: optionalEmail,
-  /// The photo-prep service (services/photo-prep): it cuts the person out of the submitted photo
-  /// and puts them on the club's grey at the card's size, which is what Marketing used to do by
-  /// hand. It is reached on the compose network only and is never published to the internet.
-  PHOTO_PREP_URL: z.url().default('http://photo-prep:8081'),
-  /// How long one photo may take. The cut-out is a second or two on the club's PC; a minute is a
-  /// ceiling for a stuck call, not a target.
-  PHOTO_PREP_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),
-  /// Whether a photo the service says is unusable is refused at upload. On unless it is explicitly
-  /// turned off, which is the escape hatch if the checks ever turn away a photo that is fine: the
-  /// coordinator can then still upload it and HR decides by eye, exactly as before.
-  PHOTO_PREP_BLOCK_BAD_UPLOADS: z.stringbool().default(true),
   GOTENBERG_URL: z.url().default('http://localhost:3000'),
   /// How long one on-demand card PDF may take before the request is given up on.
   CARD_PDF_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),

@@ -68,7 +68,7 @@ export function SupportDialog({ user, page, onClose, onAction }: {
       </header>
 
       {!contact && !error && <p className="prompt-hint support-loading"><LoaderCircle className="spin" size={15}/> {t('Looking up the support address…')}</p>}
-      {error && <div className="form-error" role="alert">{t(error)}</div>}
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {contact?.stage === 'none' && <div className="form-error" role="alert">
         {t('No support address has been set yet. Ask your portal administrator to fill in the IT address in the Admin console, under the stage addresses.')}

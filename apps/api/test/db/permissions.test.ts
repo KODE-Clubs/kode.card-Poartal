@@ -54,16 +54,9 @@ test('nobody but the owning coordinator can approve, print or edit out of turn',
   const otherCoordinator = await signIn('coordinator2');
   assert.equal((await otherCoordinator.request(`/api/requests/${id}`, { method: 'PATCH', json: { version, firstName: 'Changed' } })).status, 404, 'another coordinator cannot even see it exists');
 
-  // Marketing is out of the process. An account that still carries the role can sign in but has
-  // no queue, cannot upload, cannot act, and cannot read another person's request.
   const marketing = await signIn('marketing');
-  const upload = await marketing.upload(`/api/requests/${id}/photo`, { name: 'edited.jpg', type: 'image/jpeg', bytes: await printPhoto() });
-  assert.equal(upload.status, 403, 'a retired Marketing account cannot upload a photo');
-  const queue = await marketing.request('/api/requests');
-  assert.equal(queue.status, 200);
-  assert.deepEqual(queue.body.items, [], 'and it must see no requests at all, not everyone\'s');
-  assert.equal((await marketing.request(`/api/requests/${id}`)).status, 403, 'nor open one');
-  assert.equal((await marketing.request(`/api/requests/${id}/marketing/send`, { method: 'POST', json: { version } })).status, 404, 'the old Marketing routes are gone');
+  const earlyPhoto = await marketing.upload(`/api/requests/${id}/photo`, { name: 'edited.jpg', type: 'image/jpeg', bytes: await printPhoto() });
+  assert.equal(earlyPhoto.status, 409, 'Marketing cannot upload before HR has approved');
 });
 
 test('data is locked once HR has the request', async () => {
@@ -83,8 +76,7 @@ test('two HR users approving the same request: the second gets a conflict', asyn
   assert.equal(loser.status, 409);
   assert.equal(loser.body.error.code, 'VERSION_CONFLICT');
   const request = await prisma.cardRequest.findUniqueOrThrow({ where: { id } });
-  // Approve hands the request to the portal's own photo step, not to another person.
-  assert.equal(request.status, RequestStatus.CARD_BUILDING);
+  assert.equal(request.status, RequestStatus.PENDING_MARKETING);
   assert.equal(request.version, version + 1, 'only one approval counted');
 });
 

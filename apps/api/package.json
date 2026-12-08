@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./outbox": "./dist/modules/outbox/dispatch.js",
-    "./photo-prep": "./dist/modules/requests/photo-prep.job.js"
+    "./outbox": "./dist/modules/outbox/dispatch.js"
   },
   "scripts": {
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",

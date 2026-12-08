@@ -5,10 +5,8 @@
  *   COORDINATOR  files requests for their own department, edits them while DRAFT or RETURNED,
  *                uploads the ORIGINAL photo, submits to HR.
  *   HR           approves, returns, or (if the Admin allows it) corrects requests PENDING_HR.
- *   (Marketing is no longer part of the flow at all. The photo step it used to do by hand is done
- *   by the photo-prep service as soon as HR approves, owner's instruction, 26 November 2026.)
- *   IT           downloads card PDFs, marks cards PRINTED, and sends a card back when the
- *                prepared photo is not good enough to print.
+ *   MARKETING    uploads the EDITED photo (optional) and sends the card on to IT, or returns it.
+ *   IT           downloads card PDFs and marks cards PRINTED.
  *   ADMIN        stands in for every role at every stage.
  *
  * This file never touches `req`/`res`: it receives plain values (the signed-in user, parsed input)
@@ -22,11 +20,9 @@ import type { z } from 'zod';
 import { AppError } from '../../common/errors/app-error.js';
 import type { UserSession } from '../../common/middleware/auth.middleware.js';
 import { createModuleLogger } from '../../config/logger.js';
-import { env } from '../../config/env.js';
 import { levelColorRules } from '../cards/theme.service.js';
 import { buildCardPdf } from '../cards/pdf.service.js';
 import { normalizeStaffPhoto } from './photo.processor.js';
-import { checkPhoto, PhotoPrepUnavailable, type PhotoCheck } from './photo-prep.client.js';
 import { currentPhoto, latestPhotoOfKind, recordPhotoUpload } from './photo.repository.js';
 import { requestsRepository } from './requests.repository.js';
 import { transition } from './requests.workflow.js';
@@ -47,9 +43,9 @@ function withoutInternalPaths<T extends { finalPdfPath?: unknown }>(item: T): Om
   return safe;
 }
 
-/** HR, IT and the Admin may view any request; a coordinator only their own. */
+/** HR, Marketing, IT and the Admin may view any request; a coordinator only their own. */
 function canViewRequest(user: UserSession, item: { createdById: number }): boolean {
-  if (user.role === Role.ADMIN || user.role === Role.HR || user.role === Role.IT) return true;
+  if (user.role === Role.ADMIN || user.role === Role.HR || user.role === Role.MARKETING || user.role === Role.IT) return true;
   return user.role === Role.COORDINATOR && item.createdById === user.id;
 }
 
@@ -73,6 +69,7 @@ async function resolveEditPatch(fields: Omit<UpdateInput, 'version'>, currentDep
 /** A Return names the stage it goes back to; the state machine decides whether that is allowed. */
 export function returnTargetStatus(returnTo: ActionInput['returnTo']): Status {
   if (returnTo === 'HR') return 'PENDING_HR';
+  if (returnTo === 'MARKETING') return 'PENDING_MARKETING';
   return 'RETURNED';
 }
 
@@ -100,19 +97,14 @@ export const requestsService = {
     return config[key] !== false;
   },
 
-  /** Each role sees its own queue: the coordinator their own requests, HR and IT their stage. */
+  /** Each role sees its own queue: the coordinator their own requests, HR/Marketing/IT their stage. */
   async listForUser(user: UserSession) {
     const where: Prisma.CardRequestWhereInput =
       user.role === Role.COORDINATOR ? { createdById: user.id }
-      // A photo that could not be prepared comes back to HR, who approved it, with the reason on
-      // the request. It is in HR's queue rather than anyone else's because HR is the only stage
-      // left between the coordinator and the printer.
-      : user.role === Role.HR ? { status: { in: [RequestStatus.PENDING_HR, RequestStatus.BUILD_FAILED] } }
+      : user.role === Role.HR ? { status: RequestStatus.PENDING_HR }
+      : user.role === Role.MARKETING ? { status: RequestStatus.PENDING_MARKETING }
       : user.role === Role.IT ? { status: { in: [RequestStatus.READY_TO_PRINT, RequestStatus.PRINTED] } }
-      // Only the Admin sees everything. A role with no queue at all (an account still carrying the
-      // retired Marketing role) must see nothing, not fall through to "everything".
-      : user.role === Role.ADMIN ? {}
-      : { id: { in: [] } };
+      : {};
     const items = await requestsRepository.listQueue(where);
     return items.map((item) => {
       const { photos, ...rest } = withoutInternalPaths(item);
@@ -203,8 +195,8 @@ export const requestsService = {
   },
 
   /**
-   * Stores an uploaded photo. It is always the ORIGINAL: the card photo (the EDITED one) is made by
-   * the portal itself after HR approves, never uploaded by a person.
+   * Stores an uploaded photo. The stage decides which kind it is: the coordinator's ORIGINAL before
+   * submission, Marketing's EDITED (retouched) version while the card is with Marketing.
    */
   async uploadPhoto(user: UserSession, id: number, file: Buffer | undefined, httpRequestId?: string) {
     if (!file) throw new AppError('PHOTO_FILE_MISSING');
@@ -217,18 +209,17 @@ export const requestsService = {
         throw new AppError('PHOTO_FORBIDDEN', 'You can only upload a photo for your own draft or returned request.');
       }
       kind = PhotoKind.ORIGINAL;
+    } else if (user.role === Role.MARKETING) {
+      if (item.status !== RequestStatus.PENDING_MARKETING) throw new AppError('PHOTO_STAGE_INVALID');
+      kind = PhotoKind.EDITED;
     } else if (user.role === Role.ADMIN) {
-      kind = PhotoKind.ORIGINAL;
+      kind = item.status === RequestStatus.PENDING_MARKETING ? PhotoKind.EDITED : PhotoKind.ORIGINAL;
     } else {
-      throw new AppError('PHOTO_FORBIDDEN', 'Only the Coordinator or an Administrator may upload a photo.');
+      throw new AppError('PHOTO_FORBIDDEN', 'Only the Coordinator, Marketing or an Administrator may upload a photo.');
     }
 
     // Decode, check and re-encode before anything is written, so a bad file never reaches disk.
     const image = await normalizeStaffPhoto(file);
-    // Then ask the photo service whether a card could actually be printed from it. This happens
-    // while the coordinator is still on the upload screen, so a photo that cannot work is refused
-    // while they can still take another one, rather than failing after HR has approved it.
-    const check = kind === PhotoKind.ORIGINAL ? await this.checkUploadedPhoto(image.buffer, id) : null;
     const baseSnapshot = item.inputSnapshot && typeof item.inputSnapshot === 'object' && !Array.isArray(item.inputSnapshot) ? item.inputSnapshot as Record<string, unknown> : {};
     const newSnapshot = { ...baseSnapshot, photoDigest: image.digest };
     const stored = await recordPhotoUpload({
@@ -239,52 +230,13 @@ export const requestsService = {
       newSnapshot,
       inputsHash: createHash('sha256').update(JSON.stringify(newSnapshot)).digest('hex'),
       previousDigest: baseSnapshot['photoDigest'],
-      ...(check?.warnings.length ? { warnings: check.warnings } : {}),
       ...(httpRequestId ? { httpRequestId } : {}),
     });
     log.info({ cardRequestId: id, userId: user.id, kind, width: stored.width, height: stored.height, belowPrintSize: image.belowPrintSize }, 'Photo uploaded');
     return {
       item: { id, status: item.status, version: item.version },
       photo: { id: stored.id, kind: stored.kind, width: stored.width, height: stored.height, belowPrintSize: image.belowPrintSize },
-      /// Things HR should look at, which do not stop the card: a possible cap or hood, a photo
-      /// that will look soft in print. Shown to the coordinator so they can retake it if they want.
-      warnings: check?.warnings ?? [],
     };
-  },
-
-  /**
-   * Asks the photo service whether a card can be printed from this photo, and refuses the upload
-   * if it cannot.
-   *
-   * If the service itself is unreachable, the photo is accepted anyway. Refusing uploads because
-   * a background service is restarting would stop the portal's actual job, and the same check runs
-   * again when the photo is prepared, where a failure is recoverable. The only cost of letting one
-   * through is that HR may see a photo it will later refuse, which is how the portal worked before
-   * this check existed.
-   *
-   * PHOTO_PREP_BLOCK_BAD_UPLOADS=false turns the refusal off while keeping the warnings, which is
-   * the escape hatch if the checks ever turn away photos that are fine.
-   */
-  async checkUploadedPhoto(image: Buffer, id: number): Promise<PhotoCheck | null> {
-    let check: PhotoCheck;
-    try { check = await checkPhoto(image); }
-    catch (error) {
-      if (error instanceof PhotoPrepUnavailable) {
-        log.warn({ cardRequestId: id, err: error }, 'Photo accepted without a check: the photo service did not answer.');
-        return null;
-      }
-      throw error;
-    }
-    if (!check.ok && env.PHOTO_PREP_BLOCK_BAD_UPLOADS) {
-      log.info({ cardRequestId: id, problems: check.problems, metrics: check.metrics }, 'Photo refused at upload.');
-      throw new AppError(
-        'PHOTO_UNUSABLE',
-        check.problems[0] ?? 'A card cannot be printed from that photo. Take another one.',
-        // Every reason, so the screen can list them all under the main message.
-        check.problems.map((message) => ({ field: 'photo', message })),
-      );
-    }
-    return check;
   },
 
   /** Finds the stored photo file a caller asked for, if they may see it. */

@@ -1,68 +1,90 @@
 /**
- * ARABIC — the writing changes, the page does not.
+ * RIGHT-TO-LEFT — what the browser cannot mirror on its own.
  *
- * The owner's rule (28 November 2026): switching to Arabic must not move anything. The sidebar stays
- * on the left, the cards, tables and buttons stay where they are; only the text is written the way
- * Arabic is written. The first version set dir="rtl" on the whole page, which mirrored the layout
- * and made everything jump, so that is gone: the page's `dir` is always "ltr" (see i18n.tsx) and
- * this file only does what Arabic text itself needs:
- *
- *   1. its own font, and no letter-spacing (spacing between Arabic letters breaks their joining),
- *   2. each run of text reading right to left (`unicode-bidi: plaintext` decides it per line, so an
- *      English name or a staff ID inside an Arabic sentence stays in its own order),
- *   3. room: Arabic words are longer than the English ones, so the sidebar is wider and boxes grow
- *      with their text instead of squeezing it into the English-sized space.
- *
- * Text is kept flush LEFT, like the English, in the one rule marked "alignment" below. Change that
- * line to `text-align: start` if the Arabic text should sit against the right edge of its box.
+ * Setting dir="rtl" on the page mirrors most of the layout for free: flex rows reverse, text
+ * aligns to the right, and any padding or margin written with `inline-start`/`inline-end` swaps
+ * sides. What it does not mirror is anything pinned with `left` or `right`, anything positioned
+ * with a fixed offset, or an arrow that points one way. Those are listed here, and only those, so
+ * this file stays short enough to keep true.
  */
 
-/* 1. Font ------------------------------------------------------------------------------------ */
-html[lang="ar"] body { font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
-/* Headings and buttons name their own font in styles.css (Manrope, which has no Arabic letters). */
-html[lang="ar"] :is(h1, h2, h3, h4, h5, h6, strong, b, th, td, button, input, select, textarea, .brand, .eyebrow) { font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
-html[lang="ar"] * { letter-spacing: normal !important; }
-html[lang="ar"] .staff-card-faces * { font-family: revert; }   /* the printed card is English and keeps its own fonts */
-
-/* 2. Writing direction, per piece of text, with the box left exactly where it was -------------- */
-html[lang="ar"] { text-align: left; }   /* alignment: the same side as the English */
-html[lang="ar"] :where(h1, h2, h3, h4, h5, h6, p, label, li, td, th, small, strong, span, a, legend, figcaption, button, option, time, b, em, dt, dd, summary, textarea, input, select) {
-  unicode-bidi: plaintext;
-}
-html[lang="ar"] :where(input, textarea, select) { text-align: left; }
-/* Arabic reads better with more space between lines than the Latin text was set for. */
-html[lang="ar"] :where(p, small, td, li, label) { line-height: 1.65; }
-html[lang="ar"] .nav-item { line-height: 1.4; }
-
-/* 3. Room -------------------------------------------------------------------------------------- */
-/* The sidebar and the column beside it are the only places that were measured in pixels together,
-   so they grow together. */
-html[lang="ar"] .sidebar { width: 290px; }
-html[lang="ar"] .main-column { width: calc(100% - 290px); margin-left: 290px; }
-@media (max-width: 1100px) {
-  html[lang="ar"] .sidebar { width: 262px; }
-  html[lang="ar"] .main-column { width: calc(100% - 262px); margin-left: 262px; }
-}
+/* The sidebar is fixed to the left edge and the main column is pushed past it by a margin. Both
+   swap sides. */
+[dir="rtl"] .sidebar { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--line); }
+[dir="rtl"] .main-column { margin-left: 0; margin-right: 245px; }
+@media (max-width: 1100px) { [dir="rtl"] .main-column { margin-right: 220px; } }
 @media (max-width: 760px) {
-  html[lang="ar"] .sidebar { width: 290px; }
-  html[lang="ar"] .main-column { width: 100%; margin-left: 0; }
+  [dir="rtl"] .main-column { margin-right: 0; }
+  /* The mobile drawer slides in from the right instead of the left. */
+  [dir="rtl"] .sidebar { transform: translateX(105%); box-shadow: -12px 0 32px var(--shadow-side); }
+  [dir="rtl"] .sidebar-open { transform: translateX(0); }
+  [dir="rtl"] .breadcrumbs { margin-right: 8px; margin-left: auto; }
 }
-/* A one-line box with a fixed height would squash a longer Arabic word: let it grow instead. */
-html[lang="ar"] .nav-item { height: auto; min-height: 45px; padding-top: 8px; padding-bottom: 8px; }
-html[lang="ar"] .brand { height: auto; min-height: 48px; }
-html[lang="ar"] :where(.workflow-step > span, .workflow-note, .metric-label, .help-card p, .tip-banner p) { overflow-wrap: anywhere; }
-/* A cut-off line ("Request #12 sent to…") shows whole in Arabic, wrapped. */
-html[lang="ar"] .activity-copy p { white-space: normal; overflow: visible; text-overflow: clip; }
-html[lang="ar"] .activity-copy p, html[lang="ar"] .workflow-copy small { max-width: none; }
-/* Buttons and labels that sit in a row get the width of their text, never less. */
-html[lang="ar"] :where(.primary-btn, .outline-btn, .subtle-btn, .filter-btn, .status-pill, .count-pill, .role-chip) { white-space: nowrap; }
-@media (min-width: 761px) { html[lang="ar"] .search-box { min-width: 240px; } }
-html[lang="ar"] .tip-banner > button { max-width: none; }
 
-/* Things that are not language-specific (kept from the first version) ---------------------------- */
+/* The marker on the page you are looking at sits on the inner edge of the sidebar. */
+[dir="rtl"] .nav-item.active:before { left: auto; right: 0; border-radius: 3px 0 0 3px; }
+
+/* `margin-left: auto` is what pushes a row's last item to the far end, so in Arabic it has to
+   push to the other end. Without this the sign-out label sat on top of the user's name. */
+[dir="rtl"] .profile .muted,
+[dir="rtl"] .activity-link,
+[dir="rtl"] .note-arrow { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .brand-light { margin-left: 0; margin-right: 5px; }
+[dir="rtl"] .toast button { margin-left: 0; margin-right: 8px; }
+[dir="rtl"] .today-label { margin-right: 0; margin-left: 7px; }
+
+/* The unread dot and the toast are pinned to a corner. */
+[dir="rtl"] .toast { right: auto; left: 24px; }
+
+/* Arrows point the way the text runs, so they turn around in Arabic. They are listed by the icon
+   they are, not by the button they sit in: a rule like ".help-card button svg" would also turn
+   round the life-ring and the printer, which mean the same thing in both languages. Nothing else
+   is mirrored, and a logo never is. */
+[dir="rtl"] .lucide-arrow-right,
+[dir="rtl"] .lucide-arrow-left,
+[dir="rtl"] .lucide-arrow-up-right,
+[dir="rtl"] .lucide-arrow-down-right,
+[dir="rtl"] .lucide-chevron-right,
+[dir="rtl"] .lucide-chevron-left,
+[dir="rtl"] .lucide-chevrons-right,
+[dir="rtl"] .lucide-chevrons-left,
+[dir="rtl"] .lucide-move-right,
+[dir="rtl"] .lucide-move-left,
+[dir="rtl"] .lucide-corner-up-left,
+[dir="rtl"] .lucide-corner-down-left,
+[dir="rtl"] .lucide-undo2, [dir="rtl"] .lucide-undo-2,
+[dir="rtl"] .lucide-redo2, [dir="rtl"] .lucide-redo-2,
+[dir="rtl"] .lucide-reply,
+[dir="rtl"] .lucide-send,
+[dir="rtl"] .lucide-log-out,
+[dir="rtl"] .lucide-log-in,
+[dir="rtl"] .note-arrow { transform: scaleX(-1); }
+
+/* A logo is a picture of a name, so it is never mirrored, whatever it sits inside. */
+[dir="rtl"] img,
+[dir="rtl"] .brand-logo,
+[dir="rtl"] .workspace-icon img,
+[dir="rtl"] .brand-mark img { transform: none; }
+
+/* The eye inside the password box is pinned to one side of the field. */
+[dir="rtl"] .password-toggle { right: auto; left: 6px; }
+
+/* A staff ID, an email address and a URL stay left-to-right even in an Arabic sentence, or the
+   punctuation jumps to the wrong end. */
+[dir="rtl"] .employee-cell small,
+[dir="rtl"] .user-info small,
+[dir="rtl"] .settings-row span,
+[dir="rtl"] .support-address strong,
+[dir="rtl"] .prefixed-input input,
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="url"] { direction: ltr; text-align: start; }
+
+/* The sign-out label on the sidebar profile row. `margin-inline-start` puts it at the far end in
+   both directions, and the name beside it is clipped rather than allowed to run under it. */
 .logout-label { margin-inline-start: auto; flex: 0 0 auto; color: var(--text-muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .profile-copy { overflow: hidden; }
-.profile-copy strong, .profile-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-copy strong, .profile-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+[dir="rtl"] .profile { text-align: right; }
 
 /* The language switch itself. */
 .language-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
@@ -72,14 +94,9 @@ html[lang="ar"] .tip-banner > button { max-width: none; }
 .language-switch button:hover { color: var(--text); }
 .login-brand .language-switch { margin-inline-start: auto; }
 
-/* Arabic letters are smaller than Latin ones at the same size, so the smallest print gets a notch more. */
-html[lang="ar"] small, html[lang="ar"] .photo-upload p, html[lang="ar"] .photo-upload small, html[lang="ar"] .prompt-hint { font-size: 13px; }
-
-/* On a phone the top bar's right-hand controls are fixed in width, so the page name beside them is
-   what gives way (it is clipped with an ellipsis); without this the bar was 10 px wider than the
-   screen in English and 25 px in Arabic. */
-@media (max-width: 760px) {
-  .topbar .breadcrumbs { flex: 1 1 0; min-width: 0; }
-  .topbar-right { gap: 4px; flex: 0 0 auto; }
-  .language-switch button { min-width: 24px; }
-}
+/* Arabic reads better with a little more line height than the Latin text was set for. */
+[dir="rtl"] body { font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
+[dir="rtl"] .welcome-subtitle,
+[dir="rtl"] .panel-heading p,
+[dir="rtl"] .table-heading p,
+[dir="rtl"] .help-card p { line-height: 1.7; }

@@ -13,7 +13,7 @@ export function CardPreviewDialog({ data, photoUrl, frontOnly = false, onClose }
 
   return <div className="card-preview-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className={`card-preview-modal${frontOnly ? ' card-preview-modal-single' : ''}`} role="dialog" aria-modal="true" aria-label={t('Employee card preview')}>
-      <header><div><h2>{t('Card preview')}</h2><p>{t(frontOnly ? t('The front of the printed card') : t('Both sides, in the colours of this staff level'))}</p></div><button type="button" className="icon-btn" aria-label={t('Close preview')} onClick={onClose}><X size={18}/></button></header>
+      <header><div><h2>{t('Card preview')}</h2><p>{frontOnly ? 'The front of the printed card' : 'Both sides, in the colours of this staff level'}</p></div><button type="button" className="icon-btn" aria-label={t('Close preview')} onClick={onClose}><X size={18}/></button></header>
       {frontOnly ? <StaffCardFrontPreview data={data} photoUrl={photoUrl}/> : <StaffCardPreview data={data} photoUrl={photoUrl}/>}
     </section>
   </div>;

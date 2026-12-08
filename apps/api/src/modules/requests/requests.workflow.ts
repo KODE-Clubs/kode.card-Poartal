@@ -25,7 +25,7 @@ const log = createModuleLogger('requests.workflow');
 /// Who a status means the request is sitting with, for a message a person reads.
 const STAGE_NAMES: Record<Status, string> = {
   DRAFT: 'the coordinator', RETURNED: 'the coordinator', PENDING_HR: 'HR',
-  PENDING_MARKETING: 'the photo step', CARD_BUILDING: 'the photo step', BUILD_FAILED: 'HR',
+  PENDING_MARKETING: 'Marketing', CARD_BUILDING: 'the card builder', BUILD_FAILED: 'Marketing',
   READY_TO_PRINT: 'IT', PRINTED: 'IT',
 };
 function stageName(status: Status): string { return STAGE_NAMES[status] ?? status; }
@@ -84,7 +84,7 @@ export async function transition(input: {
         status: input.to, version: nextVersion,
         inputSnapshot: newSnapshot as Prisma.InputJsonValue, inputsHash: hash,
         // The note travels with whichever stage the request was sent back to, not only with a
-        // return to the coordinator, so HR can see why a card came back to them
+        // return to the coordinator, so HR and Marketing can see why a card came back to them
         // (owner's instruction, 24 November 2026). Moving on without a note clears it, so an old
         // message never lingers on a request that has been fixed.
         returnReason: isFieldEdit ? current.returnReason : (input.reason ?? null),

@@ -11,7 +11,6 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
       INTERNAL_BASE_URL: http://api:3000
       UPLOAD_DIR: /app/uploads
-      PHOTO_PREP_URL: http://photo-prep:8081
     networks: [default, n8n]
     depends_on: { postgres: { condition: service_healthy } }
     expose: ["3000"]
@@ -28,13 +27,10 @@ services:
     environment:
       DATABASE_URL: postgresql://kode:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/kode_cards?schema=public
       N8N_BASE_URL: ${N8N_BASE_URL_DOCKER:-http://n8n:5678}
-      UPLOAD_DIR: /app/uploads
-      PHOTO_PREP_URL: http://photo-prep:8081
     networks: [default, n8n]
     depends_on:
       postgres: { condition: service_healthy }
       api: { condition: service_healthy }
-      photo-prep: { condition: service_healthy }
     volumes: ["uploads:/app/uploads"]
     restart: unless-stopped
   web:
@@ -47,26 +43,6 @@ services:
     networks: [default]
     expose: ["80"]
     restart: unless-stopped
-  # Cuts the person out of the submitted photo and puts them on the club's grey at the card's
-  # size, which is what Marketing used to do by hand. It is on the default network only: the worker
-  # calls it, nothing outside the compose project can. No port is published to the PC for the same
-  # reason, so to try it by hand add `ports: ["8081:8081"]` here temporarily.
-  #
-  # The model is baked into the image, so this container needs no internet. The first build has to
-  # download it and takes a few minutes; after that the image is cached.
-  photo-prep:
-    build: { context: ., dockerfile: services/photo-prep/Dockerfile }
-    networks: [default]
-    expose: ["8081"]
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=4).status == 200 else 1)"]
-      # The model takes a moment to load, so the container is not called unhealthy for the first
-      # 40 seconds of its life.
-      start_period: 40s
-      interval: 30s
-      timeout: 5s
-      retries: 3
   postgres:
     image: postgres:17-alpine
     environment:

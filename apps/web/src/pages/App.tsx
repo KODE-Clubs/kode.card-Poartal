@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Archive, Check, CreditCard, FilePlus2, LayoutDashboard, LifeBuoy, LogOut, Menu, Monitor, Moon, Plus, Printer, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
+import { Activity, Archive, Check, CreditCard, FilePlus2, LayoutDashboard, LifeBuoy, LogOut, Menu, Monitor, Moon, Plus, Printer, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
 import { api, logout } from '../lib/api.js';
 import { LoginPage } from './LoginPage.js';
 import { NewRequestForm } from './NewRequestForm.js';
 import { AdminSettings } from './AdminSettings.js';
-import { LiveArchive, LiveDashboard, LiveMyRequests, LivePrintQueue, LiveReviewQueue } from './RequestQueues.js';
+import { LiveArchive, LiveDashboard, LiveMyRequests, LivePhotoBench, LivePrintQueue, LiveReviewQueue } from './RequestQueues.js';
 import { SupportDialog } from '../components/SupportDialog.js';
 import logoUrl from '../assets/kode-logo.png';
 import { useLanguage } from '../lib/i18n.js';
 import { LanguageSwitch } from '../components/LanguageSwitch.js';
 
-type Page = 'Dashboard' | 'New request' | 'My requests' | 'HR review' | 'Print queue' | 'Archive' | 'Admin console' | 'Settings';
+type Page = 'Dashboard' | 'New request' | 'My requests' | 'HR review' | 'Photo workbench' | 'Print queue' | 'Archive' | 'Admin console' | 'Settings';
 type PortalUser = { id: number; name: string; email: string; role: string; departmentId: number | null };
 const links: { label: Page; icon: typeof LayoutDashboard; group: 'workspace' | 'system' }[] = [
   { label: 'Dashboard', icon: LayoutDashboard, group: 'workspace' },
   { label: 'New request', icon: FilePlus2, group: 'workspace' },
   { label: 'My requests', icon: CreditCard, group: 'workspace' },
   { label: 'HR review', icon: ShieldCheck, group: 'workspace' },
+  { label: 'Photo workbench', icon: Activity, group: 'workspace' },
   { label: 'Print queue', icon: Printer, group: 'workspace' },
   { label: 'Archive', icon: Archive, group: 'workspace' },
   { label: 'Admin console', icon: Settings2, group: 'system' },
@@ -35,16 +36,14 @@ export function App() {
 
   function go(next: Page) { setPage(next); setMenuOpen(false); }
   async function signOut() { await logout().catch(() => undefined); setUser(null); }
-  function action(message: string) { setNotice(t(message)); window.setTimeout(() => setNotice(''), 3200); }
+  function action(message: string) { setNotice(message); window.setTimeout(() => setNotice(''), 3200); }
 
   if (!authReady) return <main className="login-screen"><div className="login-card">{t('Loading secure portal…')}</div></main>;
   if (!user) return <LoginPage onLogin={setUser} />;
   const rolePages: Record<string, Page[]> = {
     COORDINATOR: ['Dashboard', 'New request', 'My requests', 'Settings'],
     HR: ['Dashboard', 'HR review', 'Settings'],
-    // Marketing is out of the process entirely: the portal prepares the card photo itself as soon
-    // as HR approves (owner's instruction, 26 November 2026). An account still carrying that role
-    // gets the empty default (the dashboard) and nothing else.
+    MARKETING: ['Dashboard', 'Photo workbench', 'Settings'],
     IT: ['Dashboard', 'Print queue', 'Archive', 'Settings'],
     // The Admin stands in for every role, so every page is theirs, including filing a request
     // (owner's instruction, 24 November 2026).
@@ -79,16 +78,16 @@ export function App() {
 function Dashboard({ query, setQuery, role, onNavigate, onAction }: { query: string; setQuery: (s: string) => void; role: string; onNavigate: (page: Page) => void; onAction: (message: string) => void }) {
   return <LiveDashboard query={query} setQuery={setQuery} role={role} onNavigate={onNavigate} onAction={onAction} />;
 }
-
 /// The one line under each page's title. Written in English and translated at the moment it is
 /// shown, so the table stays readable next to the page names it belongs to.
-function pageDescription(page: Page) { const copy: Record<Page, string> = { Dashboard: '', 'New request': 'Enter the employee details and photo, then send the request to HR.', 'My requests': 'Follow every request you submitted, from review to printed card.', 'HR review': 'Approve a request and its photo is prepared automatically and sent to IT. Return it with a clear reason when changes are needed.', 'Print queue': 'Find the cards you are printing, download them as one PDF, then mark them printed. Send one back if the photo is not good enough to print.', Archive: 'Search printed cards and rebuild a PDF for an authorized reprint.', 'Admin console': 'Manage people, workflow settings, and portal activity.', Settings: 'Your account and portal preferences.' }; return copy[page]; }
+function pageDescription(page: Page) { const copy: Record<Page, string> = { Dashboard: '', 'New request': 'Enter the employee details and photo, then send the request to HR.', 'My requests': 'Follow every request you submitted, from review to printed card.', 'HR review': 'Review requests and return them with a clear reason when changes are needed.', 'Photo workbench': 'Prepare approved staff photos for the final ID card.', 'Print queue': 'Find the cards you are printing, download them as one PDF, then mark them printed.', Archive: 'Search printed cards and rebuild a PDF for an authorized reprint.', 'Admin console': 'Manage people, workflow settings, and portal activity.', Settings: 'Your account and portal preferences.' }; return copy[page]; }
 
 function PageContent({ page, onAction, user }: { page: Page; onAction: (message: string) => void; user: PortalUser }) {
   if (page === 'New request') return <RequestForm onAction={onAction} />;
   if (page === 'Admin console') return <AdminConsole onAction={onAction} />;
   if (page === 'HR review') return <ReviewQueue onAction={onAction} />;
   if (page === 'Print queue') return <PrintQueue onAction={onAction} />;
+  if (page === 'Photo workbench') return <PhotoBench onAction={onAction} />;
   if (page === 'Archive') return <ArchivePage onAction={onAction} />;
   if (page === 'Settings') return <SettingsPage user={user} />;
   return <RequestList onAction={onAction} />;
@@ -101,6 +100,7 @@ function AdminConsole({ onAction }: { onAction: (message: string) => void }) { r
 
 function ReviewQueue({ onAction }: { onAction: (message: string) => void }) { return <LiveReviewQueue onAction={onAction} />; }
 function PrintQueue({ onAction }: { onAction: (message: string) => void }) { return <LivePrintQueue onAction={onAction} />; }
+function PhotoBench({ onAction }: { onAction: (message: string) => void }) { return <LivePhotoBench onAction={onAction} />; }
 function ArchivePage({ onAction }: { onAction: (message: string) => void }) { return <LiveArchive onAction={onAction} />; }
 function SettingsPage({ user }: { user: PortalUser }) {
   const { t, lang } = useLanguage();

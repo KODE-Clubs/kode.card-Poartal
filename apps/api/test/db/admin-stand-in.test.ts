@@ -2,17 +2,15 @@ import assert from 'node:assert/strict';
 import test, { after, before, beforeEach } from 'node:test';
 import sharp from 'sharp';
 import { prisma } from '../../src/db/prisma.js';
-import { PortalClient, TEST_PASSWORD, resetDatabase, runPhotoStep, seedPeople, startStubPhotoPrep, startTestServer, type PhotoPrepStub } from './helpers.js';
+import { PortalClient, TEST_PASSWORD, resetDatabase, seedPeople, startTestServer } from './helpers.js';
 
 let server: Awaited<ReturnType<typeof startTestServer>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
 
 const printPhoto = () => sharp({ create: { width: 1112, height: 1182, channels: 3, background: '#4a5c6a' } }).jpeg().toBuffer();
 
-let photos: PhotoPrepStub;
-
-before(async () => { server = await startTestServer(); photos = await startStubPhotoPrep(); });
-after(async () => { await photos.close(); await server.close(); await prisma.$disconnect(); });
+before(async () => { server = await startTestServer(); });
+after(async () => { await server.close(); await prisma.$disconnect(); });
 beforeEach(async () => { await resetDatabase(); people = await seedPeople(); });
 
 async function signIn(who: string) {
@@ -37,15 +35,15 @@ test('the Admin can carry a request through every stage without being refused', 
 
   const approved = await admin.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version } });
   assert.equal(approved.status, 200, `HR approve as Admin: ${JSON.stringify(approved.body)}`);
-  assert.equal(approved.body.item.status, 'CARD_BUILDING');
 
-  // The photo step is the portal's own: the worker prepares the photo and the card appears in IT's
-  // queue by itself, so there is nothing for the Admin to press between Approve and Print.
-  assert.deepEqual(await runPhotoStep(), ['prepared']);
-  const ready = await admin.request(`/api/requests/${id}`);
-  assert.equal(ready.body.item.status, 'READY_TO_PRINT');
+  const edited = await admin.upload(`/api/requests/${id}/photo`, { name: 'edited.jpg', type: 'image/jpeg', bytes: await printPhoto() });
+  assert.equal(edited.status, 200, `Marketing photo upload as Admin: ${JSON.stringify(edited.body)}`);
+  assert.equal(edited.body.photo.kind, 'EDITED', 'at the Marketing stage the Admin uploads the edited photo');
+  const current = await prisma.cardRequest.findUniqueOrThrow({ where: { id }, select: { version: true } });
+  const sent = await admin.request(`/api/requests/${id}/marketing/send`, { method: 'POST', json: { version: current.version } });
+  assert.equal(sent.status, 200, `Marketing send as Admin: ${JSON.stringify(sent.body)}`);
 
-  const printed = await admin.request(`/api/requests/${id}/print`, { method: 'POST', json: { version: ready.body.item.version } });
+  const printed = await admin.request(`/api/requests/${id}/print`, { method: 'POST', json: { version: sent.body.item.version } });
   assert.equal(printed.status, 200, `IT print as Admin: ${JSON.stringify(printed.body)}`);
   assert.equal(printed.body.item.status, 'PRINTED');
 });
@@ -66,11 +64,11 @@ test('the Admin may correct a request at a stage HR cannot, and with the HR swit
   assert.equal(adminEdit.status, 200, `Admin edit with the switch off: ${JSON.stringify(adminEdit.body)}`);
   assert.equal(adminEdit.body.item.firstName, 'Nora');
 
-  // A stage HR may never edit at: once the request has left HR for the photo step.
+  // A stage HR may never edit at: after Marketing has it.
   const approved = await admin.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version: adminEdit.body.item.version } });
   assert.equal(approved.status, 200);
   const later = await admin.request(`/api/requests/${id}/hr`, { method: 'PATCH', json: { version: approved.body.item.version, lastName: 'Salah-Din' } });
-  assert.equal(later.status, 200, `Admin edit at CARD_BUILDING: ${JSON.stringify(later.body)}`);
+  assert.equal(later.status, 200, `Admin edit at PENDING_MARKETING: ${JSON.stringify(later.body)}`);
   assert.equal(later.body.item.lastName, 'Salah-Din');
 
   const audit = await prisma.requestEvent.findFirst({ where: { requestId: id, action: 'ADMIN_EDITED' } });

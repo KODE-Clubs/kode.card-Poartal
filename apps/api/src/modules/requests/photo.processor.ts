@@ -87,28 +87,6 @@ export async function normalizeStaffPhoto(buffer: Buffer): Promise<NormalizedPho
   };
 }
 
-/// Describes a JPEG we produced ourselves, without re-encoding it.
-///
-/// The card photo that comes back from the photo-prep service is already a JPEG at the size and
-/// quality we asked for. Putting it through `normalizeStaffPhoto` would decode and re-encode it a
-/// second time, which costs a little quality for nothing, so this reads its size and hashes the
-/// bytes we are about to store and no more. It is only for bytes this portal made: anything that
-/// arrived from a browser still goes through `normalizeStaffPhoto`, checks and all.
-export async function describePreparedPhoto(buffer: Buffer): Promise<NormalizedPhoto> {
-  if (!buffer.length) throw new AppError('PHOTO_EMPTY', 'The prepared photo is empty.');
-  let meta: sharp.Metadata;
-  try { meta = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata(); }
-  catch { throw new AppError('PHOTO_DECODE_FAILED', 'The prepared photo could not be read.'); }
-  const width = meta.width ?? 0;
-  const height = meta.height ?? 0;
-  if (!width || !height) throw new AppError('PHOTO_DECODE_FAILED', 'The prepared photo has no readable size.');
-  return {
-    buffer, mime: 'image/jpeg', width, height, bytes: buffer.length,
-    digest: createHash('sha256').update(buffer).digest('hex'),
-    belowPrintSize: width < MIN_PHOTO_WIDTH || height < MIN_PHOTO_HEIGHT,
-  };
-}
-
 /// JPEG, PNG or WebP, by the bytes at the start of the file.
 function looksLikeImage(buffer: Buffer): boolean {
   if (buffer.length < 12) return false;

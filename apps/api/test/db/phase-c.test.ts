@@ -2,17 +2,16 @@ import assert from 'node:assert/strict';
 import test, { after, before, beforeEach } from 'node:test';
 import sharp from 'sharp';
 import { prisma } from '../../src/db/prisma.js';
-import { PhotoKind, RequestStatus } from '../../src/generated/prisma/client.js';
-import { PortalClient, TEST_PASSWORD, resetDatabase, runPhotoStep, seedPeople, startStubPhotoPrep, startTestServer, type PhotoPrepStub } from './helpers.js';
+import { RequestStatus } from '../../src/generated/prisma/client.js';
+import { PortalClient, TEST_PASSWORD, resetDatabase, seedPeople, startTestServer } from './helpers.js';
 
 let server: Awaited<ReturnType<typeof startTestServer>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
-let photos: PhotoPrepStub;
 
 const staffPhoto = () => sharp({ create: { width: 1112, height: 1182, channels: 3, background: '#4a5c6a' } }).jpeg().toBuffer();
 
-before(async () => { server = await startTestServer(); photos = await startStubPhotoPrep(); });
-after(async () => { await photos.close(); await server.close(); await prisma.$disconnect(); });
+before(async () => { server = await startTestServer(); });
+after(async () => { await server.close(); await prisma.$disconnect(); });
 beforeEach(async () => { await resetDatabase(); people = await seedPeople(); });
 
 async function signIn(who: 'coordinator' | 'hr' | 'marketing' | 'it' | 'admin') {
@@ -104,62 +103,44 @@ test('HR may correct a request only while the Admin switch is on', async () => {
   assert.equal(tooLate.status, 409, JSON.stringify(tooLate.body));
 });
 
-/// Marketing used to stand between HR and IT, retouch the photo by hand and press Send. Since
-/// 26 November 2026 HR's Approve does all of that: the portal prepares the photo and the card
-/// turns up in IT's queue by itself. These two tests are the old pair rewritten for that.
-test("HR's Approve prepares the photo and puts the card in IT's queue, with nobody in between", async () => {
+/// Retouching is optional since 24 November 2026: Send works with the coordinator's own photo.
+/// The queue still reports whether an edited photo is in, so the button can say which it will use.
+test("Marketing can Send with or without a retouched photo, and Send puts the card in IT's queue", async () => {
   const { id, version } = await submitted('7003');
   const hr = await signIn('hr');
-  const approved = await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version } });
-  assert.equal(approved.status, 200, JSON.stringify(approved.body));
-  assert.equal(approved.body.item.status, RequestStatus.CARD_BUILDING);
+  await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version } });
 
-  // Nobody can act on a card whose photo is still half-made.
-  const it = await signIn('it');
-  const tooEarly = await it.request(`/api/requests/${id}/print`, { method: 'POST', json: { version: approved.body.item.version } });
-  assert.equal(tooEarly.status, 409, JSON.stringify(tooEarly.body));
+  const marketing = await signIn('marketing');
+  const queueBefore = await marketing.request('/api/requests');
+  assert.equal(queueBefore.body.items.find((item: { id: number }) => item.id === id).hasEditedPhoto, false);
 
-  assert.deepEqual(await runPhotoStep(), ['prepared']);
-  const queue = await it.request('/api/requests');
-  const row = queue.body.items.find((item: { id: number }) => item.id === id);
-  assert.equal(row.status, RequestStatus.READY_TO_PRINT);
-  assert.equal(row.hasEditedPhoto, true, 'the card photo the portal prepared is the one it will print');
+  const uploaded = await marketing.upload(`/api/requests/${id}/photo`, { name: 'edited.jpg', type: 'image/jpeg', bytes: await staffPhoto() });
+  assert.equal(uploaded.status, 200, JSON.stringify(uploaded.body));
+  const queueAfter = await marketing.request('/api/requests');
+  assert.equal(queueAfter.body.items.find((item: { id: number }) => item.id === id).hasEditedPhoto, true, 'the Send button needs to know the photo is in');
+
+  const sent = await marketing.request(`/api/requests/${id}/marketing/send`, { method: 'POST', json: { version: uploaded.body.item.version } });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  assert.equal(sent.body.item.status, RequestStatus.READY_TO_PRINT);
 });
 
-/// Marketing is out of the process completely. A request that was already sitting in its queue when
-/// that changed was approved by HR before it, so the portal puts it on the automatic path instead
-/// of leaving it for a person who no longer has a screen for it.
-test("a request left in Marketing's old queue is picked up by the portal and prepared like any other", async () => {
-  const { id } = await submitted('7101');
-  // The state the old flow would have left it in: approved by HR, waiting for Marketing.
-  await prisma.cardRequest.update({ where: { id }, data: { status: RequestStatus.PENDING_MARKETING } });
-
-  assert.deepEqual(await runPhotoStep(), ['prepared'], 'adopted and prepared in the same round');
-  const it = await signIn('it');
-  const row = (await it.request('/api/requests')).body.items.find((item: { id: number }) => item.id === id);
-  assert.equal(row.status, RequestStatus.READY_TO_PRINT);
-  const events = await prisma.requestEvent.findMany({ where: { requestId: id }, orderBy: { id: 'asc' } });
-  assert.ok(events.some((event) => event.action === 'MARKETING_STEP_AUTOMATED'), 'the audit trail says how it got there');
-});
-
-test('the card is printed from the prepared photo, not the one that was uploaded', async () => {
+test('Marketing can Send a card it never retouched', async () => {
   const { id, version } = await submitted('7013');
   const hr = await signIn('hr');
-  await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version } });
-  await runPhotoStep();
+  const approved = await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version } });
 
+  const marketing = await signIn('marketing');
+  const queue = await marketing.request('/api/requests');
+  assert.equal(queue.body.items.find((item: { id: number }) => item.id === id).hasEditedPhoto, false, 'nothing was retouched');
+
+  const sent = await marketing.request(`/api/requests/${id}/marketing/send`, { method: 'POST', json: { version: approved.body.item.version } });
+  assert.equal(sent.status, 200, `Send with no edited photo: ${JSON.stringify(sent.body)}`);
+  assert.equal(sent.body.item.status, RequestStatus.READY_TO_PRINT);
+
+  // IT gets the coordinator's own photo, so the card still prints.
   const it = await signIn('it');
-  // `kind=current` is what the card is built from, and it must be the prepared version.
-  const current = await it.request(`/api/requests/${id}/photo`);
-  assert.equal(current.status, 200, 'the card has a photo to print');
-  const prepared = await prisma.photoAsset.findFirstOrThrow({ where: { requestId: id, kind: PhotoKind.EDITED }, orderBy: { id: 'desc' } });
-  const snapshot = await prisma.cardRequest.findUniqueOrThrow({ where: { id }, select: { inputSnapshot: true } });
-  assert.equal((snapshot.inputSnapshot as Record<string, unknown>)['photoDigest'], prepared.sha256,
-    'the fingerprint of the card proves which photo it was built from');
-
-  // The original is still there, which is how a photo HR later decides against can be looked at.
-  const original = await it.request(`/api/requests/${id}/photo?kind=original`);
-  assert.equal(original.status, 200);
+  const photo = await it.request(`/api/requests/${id}/photo`);
+  assert.equal(photo.status, 200, 'the card has a photo to print');
 });
 
 test('only IT and the Admin may ask for a card file, and only for a card that is ready', async () => {

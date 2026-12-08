@@ -14,7 +14,7 @@ export const idParamSchema = z.coerce.number({ error: 'The id in the address mus
 const name = z.string().trim().min(2, 'The name must have at least 2 characters.').max(160, 'The name is too long.');
 const email = z.email('Enter a valid email address.').max(254, 'That email address is too long.');
 const password = z.string().min(12, 'The password must have at least 12 characters.').max(200, 'The password is too long.');
-const role = z.enum([Role.COORDINATOR, Role.HR, Role.IT, Role.ADMIN], { error: 'Choose a valid role.' });
+const role = z.enum([Role.COORDINATOR, Role.HR, Role.MARKETING, Role.IT, Role.ADMIN], { error: 'Choose a valid role.' });
 const departmentId = z.number().int().positive().nullable();
 
 export const createUserSchema = z.object({ name, email, password, role, departmentId });

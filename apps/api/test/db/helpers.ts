@@ -1,6 +1,4 @@
 import argon2 from 'argon2';
-import sharp from 'sharp';
-import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/db/prisma.js';
@@ -63,11 +61,6 @@ export async function startTestServer(): Promise<{ baseUrl: string; close: () =>
 }
 
 export async function resetDatabase(): Promise<void> {
-  // The photo step waits longer after each failure, remembered per request id in the worker. The
-  // database restarts its ids from 1 below, so without this a request in one test would inherit
-  // the backoff of a different request with the same id in the test before it.
-  const { forgetPhotoAttempts } = await import('../../src/modules/requests/photo-prep.job.js');
-  forgetPhotoAttempts();
   // user_sessions is created by the session store on first use, so only truncate what exists.
   const wanted = ['PhotoAsset', 'Notification', 'RequestEvent', 'CardRequest', 'AuditLog', 'PortalSetting', 'User', 'Department', 'user_sessions'];
   const present = await prisma.$queryRaw<{ tablename: string }[]>`SELECT "tablename" FROM pg_tables WHERE "schemaname" = current_schema()`;
@@ -101,57 +94,4 @@ export async function seedPeople() {
     prisma.jobTitle.create({ data: { name: 'Designer', departmentId: marketingDept.id } }),
   ]);
   return { clubOps, marketingDept, coordinator, otherCoordinator, hr, marketing, it, admin, coachTitle, supervisorTitle, lifeguardTitle, designerTitle };
-}
-
-/// A stand-in for the photo-prep service, on the port run-db-tests.mjs points the API at.
-///
-/// The real service is Python and needs a 400 MB model; a test only needs something that answers
-/// the way it answers. `answer` lets one test make it refuse a photo, or fall over, and see what
-/// the portal does about it.
-export type PhotoPrepStub = {
-  close: () => Promise<void>;
-  /// How many photos it has been asked to prepare.
-  prepared: () => number;
-  /// Refuse the next photo with this reason (422), the way the real service refuses one that has
-  /// nobody in it. `null` goes back to preparing photos normally.
-  refuse: (reason: string | null) => void;
-  /// Answer every call with a 500, the way a service that is restarting would.
-  breakIt: (broken: boolean) => void;
-};
-
-export async function startStubPhotoPrep(): Promise<PhotoPrepStub> {
-  // A real one-pixel grey JPEG, so the portal's own `describePreparedPhoto` can read its size.
-  const jpeg = await sharp({ create: { width: 960, height: 1280, channels: 3, background: '#b5b5b5' } }).jpeg().toBuffer();
-  let count = 0;
-  let refusal: string | null = null;
-  let broken = false;
-
-  const server = createServer((request, response) => {
-    request.resume();
-    request.on('end', () => {
-      if (broken) { response.writeHead(500, { 'Content-Type': 'text/plain' }); return response.end('restarting'); }
-      if (refusal) { response.writeHead(422, { 'Content-Type': 'application/json' }); return response.end(JSON.stringify({ error: refusal })); }
-      if (request.url === '/check') {
-        response.writeHead(200, { 'Content-Type': 'application/json' });
-        return response.end(JSON.stringify({ ok: true, problems: [], warnings: [], metrics: { faceWidth: 420 } }));
-      }
-      count += 1;
-      response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Photo-Meta': JSON.stringify({ headWidth: 456, gamma: 0.84, scale: 1.02, width: 960, height: 1280 }) });
-      response.end(jpeg);
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(18081, '127.0.0.1', resolve));
-  return {
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-    prepared: () => count,
-    refuse: (reason) => { refusal = reason; },
-    breakIt: (value) => { broken = value; },
-  };
-}
-
-/// Runs the photo step the worker would run, once, and returns what happened to each request it
-/// looked at. A test calls this instead of waiting for a background timer.
-export async function runPhotoStep(limit = 5) {
-  const { prepareApprovedPhotos } = await import('../../src/modules/requests/photo-prep.job.js');
-  return prepareApprovedPhotos(limit);
 }

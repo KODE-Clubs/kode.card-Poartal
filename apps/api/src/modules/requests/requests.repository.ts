@@ -20,7 +20,8 @@ export const requestsRepository = {
       include: {
         department: true,
         createdBy: { select: { name: true, email: true } },
-        // Whether the portal has prepared the card photo yet, so a screen can say so.
+        // Marketing needs to know whether the edited photo is already in, so the Send button only
+        // appears once there is something to send (addendum v2, section 6).
         photos: { where: { kind: PhotoKind.EDITED }, select: { id: true }, take: 1 },
       },
       orderBy: { updatedAt: 'desc' },

@@ -66,6 +66,7 @@ export const ERROR_CATALOG = {
   INVALID_TRANSITION: { status: 409, message: 'This request cannot be moved to that stage from where it is now.' },
   REQUEST_LOCKED: { status: 409, message: 'This request cannot be edited at its current stage.' },
   PHOTO_REQUIRED: { status: 409, message: 'Upload a valid employee photo before submitting.' },
+  PHOTO_STAGE_INVALID: { status: 409, message: 'This request is not waiting for Marketing.' },
   DUPLICATE_RECORD: { status: 409, message: 'A record with these details already exists.' },
   JOB_TITLE_EXISTS: { status: 409, message: 'That department already has this job title.' },
   NOTIFICATION_ALREADY_SENT: { status: 409, message: 'That email was already sent.' },
@@ -77,10 +78,6 @@ export const ERROR_CATALOG = {
   PHOTO_EMPTY: { status: 422, message: 'That file is empty. Choose a photo.' },
   PHOTO_TYPE_INVALID: { status: 422, message: 'That file is not a JPG, PNG or WebP image. Choose a photo.' },
   PHOTO_DECODE_FAILED: { status: 422, message: 'The selected image could not be read. Try saving it again as a JPG.' },
-  /// The photo is a perfectly good file, but no card can be printed from it: nobody in frame, two
-  /// people, too far away, too blurry. The reasons come from the photo-prep service and are shown
-  /// to the coordinator as they are, so they always say what to do about it.
-  PHOTO_UNUSABLE: { status: 422, message: 'A card cannot be printed from that photo.' },
 
   // ---- 429: slow down -------------------------------------------------------------------------
   RATE_LIMITED: { status: 429, message: 'Too many attempts. Please wait a few minutes and try again.' },

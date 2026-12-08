@@ -5,7 +5,6 @@ import {
   type BackColor, type CardTheme, type FrontTemplate, type LevelColorRule,
 } from '@kode/card-template';
 import { api } from '../lib/api.js';
-import { t } from '../lib/i18n.js';
 import './staff-card-preview.css';
 
 export type StaffCardPreviewData = {
@@ -33,14 +32,14 @@ export function StaffCardPreview({ data, photoUrl }: { data: StaffCardPreviewDat
   );
   const back = renderCardBackSvg(theme);
 
-  return <div className="staff-card-faces" aria-label={t('Two-sided employee card preview')}>
+  return <div className="staff-card-faces" aria-label="Two-sided employee card preview">
     <figure className="staff-card-preview-side">
       <div className="staff-card-preview-face" dangerouslySetInnerHTML={{ __html: front }} />
-      <figcaption>{t('Front')}</figcaption>
+      <figcaption>Front</figcaption>
     </figure>
     <figure className="staff-card-preview-side">
       <div className="staff-card-preview-face" dangerouslySetInnerHTML={{ __html: back }} />
-      <figcaption>{t('Back')}</figcaption>
+      <figcaption>Back</figcaption>
     </figure>
   </div>;
 }
@@ -54,7 +53,7 @@ export function StaffCardFrontPreview({ data, photoUrl }: { data: StaffCardPrevi
   );
   return <figure className="staff-card-preview-side staff-card-preview-single">
     <div className="staff-card-preview-face" dangerouslySetInnerHTML={{ __html: front }} />
-    <figcaption>{t('Front')}</figcaption>
+    <figcaption>Front</figcaption>
   </figure>;
 }
 

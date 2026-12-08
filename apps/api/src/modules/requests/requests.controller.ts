@@ -100,7 +100,7 @@ export const requestsController = {
       : 'Photo uploaded.');
   },
 
-  /** Streams a stored photo. `kind=original` gives the untouched upload; `download=1` saves it. */
+  /** Streams a stored photo. `kind=original` gives Marketing the untouched file; `download=1` saves it. */
   async downloadPhoto(req: Request, res: Response) {
     const id = idParamSchema.parse(req.params.id);
     const query = photoQuerySchema.parse(req.query);
@@ -138,21 +138,11 @@ export const requestsController = {
     sendOk(res, { item }, `Request #${id} submitted to HR.`);
   },
 
-  /**
-   * HR's Approve. It no longer hands the card to a person: the request goes to CARD_BUILDING,
-   * where the worker prepares the photo, and from there straight into IT's print queue. That takes
-   * a second or two, so the message says what is happening rather than claiming it is done.
-   */
-  hrApprove: stageAction('CARD_BUILDING', false, (id) => `Request #${id} approved. The photo is being prepared and the card will appear in IT's print queue in a moment.`),
+  hrApprove: stageAction('PENDING_MARKETING', false, (id) => `Request #${id} approved and sent to Marketing.`),
   hrReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
-  /** A photo that could not be prepared, sent back to HR's queue, given another try. */
-  hrRetryPhoto: stageAction('CARD_BUILDING', false, (id) => `Preparing the photo for request #${id} again.`),
+  /** Retouching is optional: with no edited photo, the coordinator's own photo goes through. */
+  marketingSend: stageAction('READY_TO_PRINT', false, (id) => `Request #${id} sent to IT for printing.`),
+  marketingReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
   markPrinted: stageAction('PRINTED', false, (id) => `Request #${id} marked as printed.`),
-  /**
-   * IT sends a card back instead of printing it — because the prepared photo is not good enough,
-   * or the details are wrong and IT may not edit them. There is nobody between HR and the
-   * printer, so this is the only way a bad photo is stopped at the last moment.
-   */
-  itReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
   adminReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
 };

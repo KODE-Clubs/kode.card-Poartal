@@ -31,7 +31,7 @@ function address(value: unknown): string {
 /// Reads the stored settings and fills in every field the rest of the portal relies on.
 ///
 /// Portals set up before Phase D stored one `groupMailbox` for HR, Marketing and IT plus an
-/// `adminEmail`. Those rows are read as the starting point for the stage addresses, so an
+/// `adminEmail`. Those rows are read as the starting point for the four stage addresses, so an
 /// existing portal keeps emailing the same people until the Admin splits them up
 /// (addendum v2, section 4).
 export function normalizeSettings(stored: unknown): PortalSettings {

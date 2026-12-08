@@ -20,14 +20,14 @@ async function signIn(who: 'coordinator' | 'hr' | 'marketing' | 'it' | 'admin') 
   return client;
 }
 
-const STAGE_ADDRESSES = { hr: 'hr@example.com', it: 'it-print@example.com', admin: 'admin@example.com' };
+const STAGE_ADDRESSES = { hr: 'hr@example.com', marketing: 'design@example.com', it: 'it-print@example.com', admin: 'admin@example.com' };
 
 async function saveRecipients(recipients: Partial<typeof STAGE_ADDRESSES> = STAGE_ADDRESSES) {
   const admin = await signIn('admin');
   const current = await admin.request('/api/admin/settings');
   const saved = await admin.request('/api/admin/settings', { method: 'PATCH', json: {
     ...current.body.settings,
-    recipients: { hr: '', it: '', admin: '', ...recipients },
+    recipients: { hr: '', marketing: '', it: '', admin: '', ...recipients },
     mailFrom: 'cards@example.com',
   } });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
@@ -81,7 +81,7 @@ test('an address must be an email address and only the Admin may change one', as
 });
 
 test('the dashboard counts what each stage is waiting on and names an unset address', async () => {
-  await saveRecipients({ hr: 'hr@example.com' });
+  await saveRecipients({ hr: 'hr@example.com', marketing: 'design@example.com' });
   await submitted('8010');
   await submitted('8011');
 
@@ -92,9 +92,7 @@ test('the dashboard counts what each stage is waiting on and names an unset addr
   assert.equal(hrQueue.count, 2, 'both requests are waiting for HR');
   assert.equal(hrQueue.recipient, 'hr@example.com');
   assert.ok(hrQueue.oldestHours !== null && hrQueue.oldestHours < 1, 'the wait is measured from the last change');
-  assert.equal(dashboard.body.queues.find((queue: any) => queue.status === 'CARD_BUILDING').count, 0);
-  assert.equal(dashboard.body.queues.find((queue: any) => queue.status === 'BUILD_FAILED').count, 0);
-  assert.equal(dashboard.body.queues.some((queue: any) => queue.status === 'PENDING_MARKETING'), false, 'Marketing is not a stage any more');
+  assert.equal(dashboard.body.queues.find((queue: any) => queue.status === 'PENDING_MARKETING').count, 0);
   assert.equal(dashboard.body.totals.requests, 2);
   assert.deepEqual(dashboard.body.email.missingRecipients, ['it', 'admin'], 'the Admin is told which stages cannot be emailed yet');
   assert.equal(dashboard.body.email.pending, 2, 'both submit emails are queued');

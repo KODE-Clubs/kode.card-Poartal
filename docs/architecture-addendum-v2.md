@@ -110,14 +110,6 @@ Both paths exist until the owner picks one. An Admin setting (`hrMayEdit`) turns
 Built in Phase C: HR corrects a request through `PATCH /requests/:id/hr`, audited as `HR_EDITED`,
 only while the request is with HR and only while the Admin setting `hrMayEdit` is on.
 
-> **Superseded on 26 November 2026.** Sections 5's approve target, 6 and the Marketing column of
-> the table in 17 describe a stage that no longer exists. HR's Approve now starts the portal's own
-> photo step (`services/photo-prep`), which prepares the card photo and puts the card in IT's
-> queue. The reasoning, the failure handling and what happens to requests left in Marketing's
-> queue are in `DECISIONS.md`, "Marketing's step is done by the portal now" and, later the same
-> day, "Marketing is out of the process completely": the role, screen, routes and email address are
-> gone. The rest of this document still holds.
-
 ## 6. Marketing prepares the photo, then presses Send
 
 Amends 8 and 10. Marketing sees the coordinator's photo and the card preview, downloads the

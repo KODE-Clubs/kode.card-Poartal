@@ -13,9 +13,6 @@ const env = {
   PORTAL_WEBHOOK_SECRET: process.env.PORTAL_WEBHOOK_SECRET ?? 'unit-test-webhook-secret-123456',
   PORTAL_INTERNAL_KEY: process.env.PORTAL_INTERNAL_KEY ?? 'unit-test-internal-key-123456',
   N8N_BASE_URL: 'http://127.0.0.1:1',
-  // photo-prep.test.ts starts its own stand-in service and overrides this before the client is
-  // imported; the value here only has to be a valid URL that nothing is listening on.
-  PHOTO_PREP_URL: process.env.PHOTO_PREP_URL ?? 'http://127.0.0.1:1',
 };
 
 const run = spawnSync('npx', ['tsx', '--test', 'test/*.test.ts'], { stdio: 'inherit', env, shell: process.platform === 'win32' });

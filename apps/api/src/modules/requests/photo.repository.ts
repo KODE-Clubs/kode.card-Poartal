@@ -75,10 +75,6 @@ export async function recordPhotoUpload(input: {
   inputsHash: string;
   newSnapshot: Record<string, unknown>;
   previousDigest: unknown;
-  /// What the photo check said HR should look at — a possible cap or hood, a photo that will look
-  /// soft in print. It is kept on the audit event rather than on the request, so it travels with
-  /// the upload it describes and is replaced naturally by the next upload's own event.
-  warnings?: string[];
   httpRequestId?: string;
 }): Promise<StoredPhoto> {
   return prisma.$transaction(async (tx) => {
@@ -93,7 +89,7 @@ export async function recordPhotoUpload(input: {
       action: `PHOTO_UPLOADED_${input.kind}`, reason: null,
       fromStatus: input.request.status, toStatus: input.request.status,
       beforeData: { photoDigest: (input.previousDigest ?? null) as Prisma.InputJsonValue },
-      afterData: { photoDigest: input.photo.digest, ...(input.warnings?.length ? { photoWarnings: input.warnings } : {}) },
+      afterData: { photoDigest: input.photo.digest },
       requestIdRef: input.httpRequestId ?? null,
     } });
     return stored;

@@ -2,16 +2,15 @@ import assert from 'node:assert/strict';
 import test, { after, before, beforeEach } from 'node:test';
 import sharp from 'sharp';
 import { prisma } from '../../src/db/prisma.js';
-import { PortalClient, TEST_PASSWORD, resetDatabase, runPhotoStep, seedPeople, startStubPhotoPrep, startTestServer, type PhotoPrepStub } from './helpers.js';
+import { PortalClient, TEST_PASSWORD, resetDatabase, seedPeople, startTestServer } from './helpers.js';
 
 let server: Awaited<ReturnType<typeof startTestServer>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
-let photos: PhotoPrepStub;
 
 const staffPhoto = () => sharp({ create: { width: 1112, height: 1182, channels: 3, background: '#4a5c6a' } }).jpeg().toBuffer();
 
-before(async () => { server = await startTestServer(); photos = await startStubPhotoPrep(); });
-after(async () => { await photos.close(); await server.close(); await prisma.$disconnect(); });
+before(async () => { server = await startTestServer(); });
+after(async () => { await server.close(); await prisma.$disconnect(); });
 beforeEach(async () => { await resetDatabase(); people = await seedPeople(); });
 
 async function signIn(who: string) {
@@ -20,13 +19,8 @@ async function signIn(who: string) {
   return client;
 }
 
-/// A card sitting in IT's print queue, with HR's approval and the prepared photo behind it.
-///
-/// This used to be "a request sitting with Marketing". Marketing is no longer a stage: HR's
-/// Approve starts the portal's own photo step and the card arrives in IT's queue (owner's
-/// instruction, 26 November 2026). IT's Send back is the return these tests now travel on, and it
-/// is the one that matters, because IT is the last person to see the card before it is printed.
-async function readyToPrint(employeeId: string) {
+/// A request sitting with Marketing, with HR's approval behind it.
+async function withMarketing(employeeId: string) {
   const coordinator = await signIn('coordinator');
   const created = await coordinator.request('/api/requests', { method: 'POST', json: { employeeId, firstName: 'Nour', lastName: 'Salah', jobTitleId: people.coachTitle.id, departmentId: people.clubOps.id, staffLevel: 'WHITE_COLLAR' } });
   const id = created.body.item.id as number;
@@ -34,18 +28,14 @@ async function readyToPrint(employeeId: string) {
   const submitted = await coordinator.request(`/api/requests/${id}/submit`, { method: 'POST', json: { version: created.body.item.version } });
   const hr = await signIn('hr');
   const approved = await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version: submitted.body.item.version } });
-  assert.equal(approved.body.item.status, 'CARD_BUILDING', JSON.stringify(approved.body));
-  assert.deepEqual(await runPhotoStep(), ['prepared']);
-  const ready = await prisma.cardRequest.findUniqueOrThrow({ where: { id }, select: { version: true, status: true } });
-  assert.equal(ready.status, 'READY_TO_PRINT');
-  return { coordinator, hr, id, version: ready.version };
+  return { coordinator, hr, id, version: approved.body.item.version as number };
 }
 
-test('IT can send a card back to HR, and HR sees why', async () => {
-  const { id, version } = await readyToPrint('6001');
-  const it = await signIn('it');
+test('Marketing can send a request back to HR, and HR sees why', async () => {
+  const { id, version } = await withMarketing('6001');
+  const marketing = await signIn('marketing');
 
-  const back = await it.request(`/api/requests/${id}/it/return`, { method: 'POST', json: { version, reason: 'The job title is wrong for this person.', returnTo: 'HR' } });
+  const back = await marketing.request(`/api/requests/${id}/marketing/return`, { method: 'POST', json: { version, reason: 'The job title is wrong for this person.', returnTo: 'HR' } });
   assert.equal(back.status, 200, JSON.stringify(back.body));
   assert.equal(back.body.item.status, 'PENDING_HR', 'it goes to HR, not to the coordinator');
 
@@ -58,15 +48,15 @@ test('IT can send a card back to HR, and HR sees why', async () => {
   // HR can then approve it again, and the note is cleared as it moves on.
   const again = await hr.request(`/api/requests/${id}/hr/approve`, { method: 'POST', json: { version: back.body.item.version } });
   assert.equal(again.status, 200);
-  assert.equal(again.body.item.status, 'CARD_BUILDING');
+  assert.equal(again.body.item.status, 'PENDING_MARKETING');
   assert.equal(again.body.item.returnReason, null, 'an old note does not follow a request that moved on');
 });
 
-test('IT can send a card back to the coordinator for a better photo', async () => {
-  const { coordinator, id, version } = await readyToPrint('6002');
-  const it = await signIn('it');
+test('Marketing can still send a request back to the coordinator', async () => {
+  const { coordinator, id, version } = await withMarketing('6002');
+  const marketing = await signIn('marketing');
 
-  const back = await it.request(`/api/requests/${id}/it/return`, { method: 'POST', json: { version, reason: 'The photo is too dark to use.', returnTo: 'COORDINATOR' } });
+  const back = await marketing.request(`/api/requests/${id}/marketing/return`, { method: 'POST', json: { version, reason: 'The photo is too dark to use.', returnTo: 'COORDINATOR' } });
   assert.equal(back.status, 200, JSON.stringify(back.body));
   assert.equal(back.body.item.status, 'RETURNED');
 
@@ -76,9 +66,9 @@ test('IT can send a card back to the coordinator for a better photo', async () =
 });
 
 test('leaving the target out still returns to the coordinator, as it always did', async () => {
-  const { id, version } = await readyToPrint('6003');
-  const it = await signIn('it');
-  const back = await it.request(`/api/requests/${id}/it/return`, { method: 'POST', json: { version, reason: 'Needs a new photo.' } });
+  const { id, version } = await withMarketing('6003');
+  const marketing = await signIn('marketing');
+  const back = await marketing.request(`/api/requests/${id}/marketing/return`, { method: 'POST', json: { version, reason: 'Needs a new photo.' } });
   assert.equal(back.body.item.status, 'RETURNED');
 });
 
@@ -102,9 +92,9 @@ test('a target the workflow does not allow is refused, not quietly redirected', 
 });
 
 test('a returned request is not stuck: the coordinator corrects it, replaces the photo and sends it again', async () => {
-  const { coordinator, id, version } = await readyToPrint('6005');
-  const it = await signIn('it');
-  const back = await it.request(`/api/requests/${id}/it/return`, { method: 'POST', json: { version, reason: 'Wrong employee ID and a dark photo.', returnTo: 'COORDINATOR' } });
+  const { coordinator, id, version } = await withMarketing('6005');
+  const marketing = await signIn('marketing');
+  const back = await marketing.request(`/api/requests/${id}/marketing/return`, { method: 'POST', json: { version, reason: 'Wrong employee ID and a dark photo.', returnTo: 'COORDINATOR' } });
   assert.equal(back.body.item.status, 'RETURNED');
 
   const edited = await coordinator.request(`/api/requests/${id}`, { method: 'PATCH', json: { version: back.body.item.version, employeeId: '6105' } });

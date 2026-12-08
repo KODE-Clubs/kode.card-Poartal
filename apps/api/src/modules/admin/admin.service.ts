@@ -30,8 +30,7 @@ const log = createModuleLogger('admin');
 /** Stages the dashboard reports on, in the order the screen shows them. */
 const WAITING_STAGES = [
   { status: RequestStatus.PENDING_HR, label: 'Waiting for HR', stage: 'hr' as const },
-  { status: RequestStatus.CARD_BUILDING, label: 'Photo being prepared', stage: null },
-  { status: RequestStatus.BUILD_FAILED, label: 'Photo needs attention (HR)', stage: 'hr' as const },
+  { status: RequestStatus.PENDING_MARKETING, label: 'Waiting for Marketing', stage: 'marketing' as const },
   { status: RequestStatus.READY_TO_PRINT, label: 'Waiting for IT to print', stage: 'it' as const },
   { status: RequestStatus.RETURNED, label: 'Returned to the coordinator', stage: null },
   { status: RequestStatus.DRAFT, label: 'Draft, not submitted yet', stage: null },
@@ -218,7 +217,7 @@ export const adminService = {
         sent: mailCountFor(NotificationStatus.SENT),
         sentLast24Hours,
         oldestPendingHours: oldestPending ? hours(oldestPending.createdAt) : null,
-        missingRecipients: (['hr', 'it', 'admin'] as const).filter((stage) => !settings.recipients[stage]),
+        missingRecipients: (['hr', 'marketing', 'it', 'admin'] as const).filter((stage) => !settings.recipients[stage]),
         failures,
       },
     };

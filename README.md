@@ -1,6 +1,6 @@
 # KODE Staff ID Card Portal
 
-An internal portal for one controlled staff ID card workflow: Coordinator → HR → automatic card photo → IT print. (Marketing used to prepare the photo by hand; the portal does it itself as soon as HR approves — see `services/photo-prep/README.md`.) Employee details are entered once; email notifications point to work completed in the portal. The design and workflows are based on the supplied project documents.
+An internal portal for one controlled staff ID card workflow: Coordinator → HR → Marketing → automatic card PDF → IT print. Employee details are entered once; email notifications point to work completed in the portal. The design and workflows are based on the supplied project documents.
 
 ## Status
 
@@ -93,8 +93,7 @@ The three live n8n workflows are in `infra/n8n/workflows/`. WF1 routes each even
   logo, fonts and colours are extracted into the shared CardRenderer in Phase B; until then the
   build flow still uses the temporary layout.
 - Photos are stored at full resolution, in two versions per request (ORIGINAL from the coordinator,
-  EDITED, the card photo the portal prepares). 556 x 591 px is 300 DPI for the 47 x 50 mm photo
-  area; a smaller photo is accepted and flagged as soft for print, not refused.
+  EDITED from Marketing). Minimum 556 x 591 px, which is 300 DPI for the 47 x 50 mm photo area.
 - Set a real initial Admin password, session secret, webhook secret, internal key, database password, shared group mailbox, Admin email, sender, and SMTP credential before a shared deployment.
 - Docker Desktop became unresponsive while extracting/building images (`EIO` write failures), so container startup, database migrations, and live SMTP/n8n processing have not been exercised here.
 - n8n is an existing service supplied by the owner; the portal Compose stack connects to it over `kode-automation` and does not start a duplicate n8n container.

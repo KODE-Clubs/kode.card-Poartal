@@ -80,7 +80,7 @@ export const createCardRequestSchema = z.object({
 export const submitRequestSchema = z.object({ version: z.number().int().positive() });
 /// Where a Return sends the request back to. The portal has one RETURNED status, meaning "with
 /// the coordinator", so these names are the stage a person picks, not the status itself.
-export const RETURN_TARGETS = ['COORDINATOR', 'HR'] as const;
+export const RETURN_TARGETS = ['COORDINATOR', 'HR', 'MARKETING'] as const;
 export type ReturnTarget = (typeof RETURN_TARGETS)[number];
 
 export const actionSchema = z.object({
@@ -103,11 +103,12 @@ const optionalAddress = z.union([z.literal(''), z.email()]);
 
 /// Each stage has its own recipient address: there is no single group mailbox any more
 /// (addendum v2, section 4). The stage names match the roles that act on a request.
-export const RECIPIENT_STAGES = ['hr', 'it', 'admin'] as const;
+export const RECIPIENT_STAGES = ['hr', 'marketing', 'it', 'admin'] as const;
 export type RecipientStage = (typeof RECIPIENT_STAGES)[number];
 
 export const recipientsSchema = z.object({
   hr: optionalAddress,
+  marketing: optionalAddress,
   it: optionalAddress,
   admin: optionalAddress,
 }).strict();

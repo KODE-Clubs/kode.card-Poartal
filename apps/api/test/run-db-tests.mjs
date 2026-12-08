@@ -22,12 +22,6 @@ const env = {
   PORTAL_INTERNAL_KEY: process.env.PORTAL_INTERNAL_KEY ?? 'test-internal-key-value-12345678',
   // Nothing may reach the real automation from a test run.
   N8N_BASE_URL: 'http://127.0.0.1:1',
-  // The photo service is stood in for by `startStubPhotoPrep()` in test/db/helpers.ts, on this
-  // exact port, because the API reads its configuration once when it loads. Tests that do not
-  // start the stand-in get a refused connection straight away, which is what a portal with the
-  // photo service switched off looks like.
-  PHOTO_PREP_URL: 'http://127.0.0.1:18081',
-  PHOTO_PREP_TIMEOUT_MS: '5000',
 };
 
 const migrate = spawnSync('npx', ['prisma', 'migrate', 'deploy'], { stdio: 'inherit', env, shell: process.platform === 'win32' });

@@ -24,5 +24,5 @@ Keep the Admin settings `workflowEndpoints.eventRouter` path aligned with the WF
 
 ## Recipients and sender
 
-Set the three stage addresses (HR, IT, Admin), the sender address, and the reminder interval in the portal Admin console. They are carried in every signed payload under `delivery.recipients` and `delivery.mailFrom`, and WF2 and WF3 can also read them from `GET /internal/delivery-settings`. The optional n8n variables `MAIL_TO_HR`, `MAIL_TO_IT`, `MAIL_TO_ADMIN` and `MAIL_FROM` are only a fallback for a portal whose Admin settings are still empty. Mail credentials stay in n8n and in the deployment environment, never in the portal database or the UI.
+Set the four stage addresses (HR, Marketing, IT, Admin), the sender address, and the reminder interval in the portal Admin console. They are carried in every signed payload under `delivery.recipients` and `delivery.mailFrom`, and WF2 and WF3 can also read them from `GET /internal/delivery-settings`. The optional n8n variables `MAIL_TO_HR`, `MAIL_TO_MARKETING`, `MAIL_TO_IT`, `MAIL_TO_ADMIN` and `MAIL_FROM` are only a fallback for a portal whose Admin settings are still empty. Mail credentials stay in n8n and in the deployment environment, never in the portal database or the UI.
 
