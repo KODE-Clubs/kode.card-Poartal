@@ -35,7 +35,7 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
     setTitlesLoading(true);
     api<{ items: JobTitle[] }>(`/requests/job-titles?departmentId=${encodeURIComponent(form.departmentId)}`)
       .then((data) => { if (active) setJobTitles(data.items); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load job titles.'); })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : t('Could not load job titles.')); })
       .finally(() => { if (active) setTitlesLoading(false); });
     return () => { active = false; };
   }, [form.departmentId]);
@@ -48,7 +48,7 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
     event.preventDefault();
     setError('');
     const parsed = createCardRequestSchema.safeParse(form);
-    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Check the employee details.'); return; }
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? t('Check the employee details.')); return; }
     if (!photo && !draftId) { setError('Choose a clear employee photo before submitting.'); return; }
     setBusy(true);
     try {
@@ -67,13 +67,13 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
         version = uploaded.item.version;
       }
       await api(`/requests/${id}/submit`, { method: 'POST', body: JSON.stringify({ version }) });
-      onAction(`Request #${id} submitted to HR.`);
+      onAction(t(`Request #${id} submitted to HR.`));
       setForm(empty);
       setPhotoName('');
       setPhoto(null);
       setDraftId(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not submit request.');
+      setError(cause instanceof Error ? cause.message : t('Could not submit request.'));
     } finally {
       setBusy(false);
     }
@@ -93,11 +93,11 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
         </div>
         <label className="photo-upload">
           <span className="upload-icon"><FileImage size={19}/></span>
-          <span className="upload-copy"><strong>{t('Employee photo')}</strong><span>{t('JPG or PNG, up to 5 MB. Minimum 470 × 500 pixels; crop is 47:50.')}</span><small>{photoName || 'Choose the photo that will be printed on the card.'}</small></span>
+          <span className="upload-copy"><strong>{t('Employee photo')}</strong><span>{t('JPG or PNG, up to 5 MB. Minimum 470 × 500 pixels; crop is 47:50.')}</span><small>{photoName || t('Choose the photo that will be printed on the card.')}</small></span>
           <span className="outline-btn"><Plus size={14}/> {t('Choose photo')}<input type="file" accept="image/jpeg,image/png,image/webp" required={!draftId} onChange={(event) => { const selected = event.target.files?.[0] ?? null; setPhotoName(selected?.name ?? ''); setPhoto(selected); setError(''); }}/></span>
         </label>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="form-end"><span>{t('Fields marked with')} <b>*</b> {t('are required')}</span><div><button type="button" className="outline-btn" onClick={() => { localStorage.setItem('kode-request-draft', JSON.stringify(form)); onAction('Draft saved in this browser.'); }}>{t('Save draft')}</button><button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit to HR'} <ArrowRight size={16}/></button></div></div>
+        {error && <div className="form-error" role="alert">{t(error)}</div>}
+        <div className="form-end"><span>{t('Fields marked with')} <b>*</b> {t('are required')}</span><div><button type="button" className="outline-btn" onClick={() => { localStorage.setItem('kode-request-draft', JSON.stringify(form)); onAction('Draft saved in this browser.'); }}>{t('Save draft')}</button><button className="primary-btn" type="submit" disabled={busy}>{busy ? t('Submitting…') : t('Submit to HR')} <ArrowRight size={16}/></button></div></div>
       </form>
     </article>
   </section>;
@@ -105,9 +105,9 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
 
 /// What the closed job title list says before one can be chosen.
 function jobTitleHint(departmentId: string, loading: boolean, count: number): string {
-  if (!departmentId) return 'Choose a department first';
-  if (loading) return 'Loading job titles…';
-  return count ? 'Select job title' : 'This department has no job titles yet';
+  if (!departmentId) return t('Choose a department first');
+  if (loading) return t('Loading job titles…');
+  return count ? 'Select job title' : t('This department has no job titles yet');
 }
 
 /// `prefix` is a fixed piece of the value the person does not type, such as the `ID#` every staff

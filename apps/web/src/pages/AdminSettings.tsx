@@ -38,10 +38,10 @@ const roles = ['COORDINATOR', 'HR', 'MARKETING', 'IT', 'ADMIN'];
 type RecipientStage = keyof Settings['recipients'];
 /// One address per stage, in the order a request passes through them (addendum v2, section 4).
 const RECIPIENT_FIELDS: [RecipientStage, string, string][] = [
-  ['hr', 'HR review address', 'hr-cards@company.com'],
-  ['marketing', 'Marketing address', 'design@company.com'],
-  ['it', 'IT print address', 'it-print@company.com'],
-  ['admin', 'Administrator address · alerts and escalations', 'admin@company.com'],
+  ['hr', t('HR review address'), 'hr-cards@company.com'],
+  ['marketing', t('Marketing address'), 'design@company.com'],
+  ['it', t('IT print address'), 'it-print@company.com'],
+  ['admin', t('Administrator address · alerts and escalations'), 'admin@company.com'],
 ];
 
 function mergeSettings(old: Settings, incoming: Partial<Settings>): Settings {
@@ -83,17 +83,17 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       setJobTitles(jobTitleResult.items);
       setActivity(activityResult.items);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load Admin data.');
+      setError(cause instanceof Error ? cause.message : t('Could not load Admin data.'));
     }
   }
 
   useEffect(() => {
     api<{ settings: Partial<Settings> }>('/admin/settings')
       .then((data) => setSettings((old) => mergeSettings(old, data.settings)))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load portal settings.'));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : t('Could not load portal settings.')));
     api<{ rules: LevelColorRule[] }>('/admin/level-colors')
       .then((data) => setLevelColors(orderRules(data.rules)))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load the level colours.'));
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : t('Could not load the level colours.')));
     void refreshManagement();
   }, []);
 
@@ -110,7 +110,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       setLevelColors(orderRules(result.rules));
       onAction('Card colours for each staff level saved. Cards already approved keep their colours.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save the level colours.');
+      setError(cause instanceof Error ? cause.message : t('Could not save the level colours.'));
     } finally { setSavingColors(false); }
   }
 
@@ -122,7 +122,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       onAction('Admin portal and notification settings saved.');
       await refreshManagement();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save settings.');
+      setError(cause instanceof Error ? cause.message : t('Could not save settings.'));
     } finally { setBusy(false); }
   }
 
@@ -131,7 +131,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
     try {
       await api('/admin/departments', { method: 'POST', body: JSON.stringify({ name: newDepartment }) });
       setNewDepartment(''); await refreshManagement(); onAction('Department added.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not add department.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not add department.')); }
   }
 
   async function updateDepartment(department: Department, name: string) {
@@ -142,8 +142,8 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
   async function toggleDepartment(department: Department) {
     try {
       await api(`/admin/departments/${department.id}`, { method: 'PATCH', body: JSON.stringify({ active: !department.active }) });
-      await refreshManagement(); onAction(department.active ? 'Department deactivated for new requests.' : 'Department activated.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update department.'); }
+      await refreshManagement(); onAction(department.active ? t('Department deactivated for new requests.') : t('Department activated.'));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not update department.')); }
   }
 
   async function createJobTitle(event: React.FormEvent) {
@@ -154,7 +154,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       setNewJobTitle({ name: '', departmentId: newJobTitle.departmentId });
       await refreshManagement();
       onAction('Job title added.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not add the job title.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not add the job title.')); }
   }
 
   async function updateJobTitle(title: JobTitle, patch: { name?: string; departmentId?: number; active?: boolean }) {
@@ -163,7 +163,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       await api(`/admin/job-titles/${title.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       await refreshManagement();
       onAction('Job title updated.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the job title.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not update the job title.')); }
   }
 
   /// Renaming a job title from the dialog. It rethrows, so the dialog shows the message and keeps
@@ -181,7 +181,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
     try {
       await api('/admin/users', { method: 'POST', body: JSON.stringify({ ...newUser, departmentId: newUser.departmentId ? Number(newUser.departmentId) : null }) });
       setNewUser(emptyUser); await refreshManagement(); onAction('Portal account created.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create the account.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the account.')); }
   }
 
   async function updateUser(user: AdminUser, patch: { name?: string; email?: string; role?: string; departmentId?: number | null; active?: boolean; password?: string }) {
@@ -189,7 +189,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
     try {
       await api(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       await refreshManagement(); onAction('Account settings updated.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the account.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not update the account.')); }
     finally { setBusyUserId(null); }
   }
 
@@ -212,7 +212,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
 
   return <>
     <section className="admin-banner"><div className="admin-shield"><ShieldCheck size={22}/></div><div><strong>{t('Administrator workspace')}</strong><p>{t('Manage the people, workflow routing, and notifications for the portal.')}</p></div><span className="admin-only">{t('ADMIN ONLY')}</span></section>
-    {error && <div className="form-error admin-global-error" role="alert">{error}</div>}
+    {error && <div className="form-error admin-global-error" role="alert">{t(error)}</div>}
     <AdminDashboard onAction={onAction}/>
     <div className="settings-admin-grid">
       <form className="panel admin-settings-form" onSubmit={saveSettings}>
@@ -226,7 +226,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
         <AdminField label={t('WF1 event-router webhook path')} type="text" value={settings.workflowEndpoints.eventRouter} onChange={(value) => updateEndpoint('eventRouter', value)} placeholder="/webhook/portal-events"/>
         
         <div className="admin-toggles"><Toggle label={t('Email workflow notifications')} checked={settings.notificationsEnabled} onChange={(value) => update('notificationsEnabled', value)}/><Toggle label={t('Daily reminder workflow')} checked={settings.remindersEnabled} onChange={(value) => update('remindersEnabled', value)}/><Toggle label={t('HR may correct a request instead of returning it')} checked={settings.hrMayEdit} onChange={(value) => update('hrMayEdit', value)}/><Toggle label={t('IT may correct a card waiting to print')} checked={settings.itMayEdit} onChange={(value) => update('itMayEdit', value)}/></div>
-        <button className="primary-btn save-settings" disabled={busy}><Save size={15}/>{busy ? 'Saving…' : 'Save settings'}</button>
+        <button className="primary-btn save-settings" disabled={busy}><Save size={15}/>{busy ? t('Saving…') : t('Save settings')}</button>
       </form>
       <aside className="panel admin-settings-note"><h2>{t('Workflow status')}</h2><p>Email events go to n8n over a signed private route. The card PDF is built inside the portal when IT asks for it, so there is no build workflow to watch. SMTP credentials and signing keys stay in deployment secrets.</p><div className="workflow-status"><i/> WF1 · Event email routing</div><div className="workflow-status"><i/> WF2 · Daily reminders</div><div className="workflow-status"><i/> WF3 · Failure alerts</div><p className="admin-secret-note">{t('The stage addresses, the sender and the reminder rules apply to new events. Mail passwords and signing keys live in the deployment environment, never here.')}</p></aside>
     </div>
@@ -244,7 +244,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
           </div>
         </article>)}
       </div>
-      <button type="button" className="primary-btn save-settings" disabled={savingColors} onClick={() => void saveLevelColors()}><Save size={15}/>{savingColors ? 'Saving…' : 'Save level colours'}</button>
+      <button type="button" className="primary-btn save-settings" disabled={savingColors} onClick={() => void saveLevelColors()}><Save size={15}/>{savingColors ? t('Saving…') : t('Save level colours')}</button>
     </section>
 
     <section className="panel admin-management-section">
@@ -259,10 +259,10 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       </form>
       <div className="table-scroll"><table><thead><tr><th>{t('PERSON')}</th><th>{t('ROLE')}</th><th>{t('DEPARTMENT')}</th><th>{t('ACCESS')}</th><th></th></tr></thead><tbody>
         {users.map((user) => <tr key={user.id}><td><div className="employee-cell"><div className="employee-avatar">{user.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}</div><div><strong>{user.name}</strong><small>{user.email}</small></div></div></td>
-          <td><select aria-label={`Role for ${user.name}`} value={user.role} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></td>
-          <td><select aria-label={`Department for ${user.name}`} value={user.departmentId ?? ''} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { departmentId: event.target.value ? Number(event.target.value) : null })}><option value="">{t('No department')}</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
+          <td><select aria-label={t(`Role for ${user.name}`)} value={user.role} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></td>
+          <td><select aria-label={t(`Department for ${user.name}`)} value={user.departmentId ?? ''} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { departmentId: event.target.value ? Number(event.target.value) : null })}><option value="">{t('No department')}</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
           <td><span className={`status-pill ${user.active ? 'green' : 'orange'}`}><i/>{user.active ? 'Active' : 'Disabled'}</span></td>
-          <td><div className="admin-row-actions"><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Edit account', description: user.email, submitLabel: 'Save account', fields: [{ name: 'name', label: 'Full name', value: user.name, minLength: 2, maxLength: 160 }, { name: 'email', label: 'Email address', value: user.email, maxLength: 254 }], onSubmit: (values) => editUser(user, values['name'] ?? '', values['email'] ?? '') })}>{t('Edit account')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Reset password', description: `A temporary password for ${user.name}. Tell them to change it after signing in.`, submitLabel: 'Set password', fields: [{ name: 'password', label: 'Temporary password', kind: 'password', minLength: 12, maxLength: 200, hint: 'At least 12 characters.' }], onSubmit: (values) => resetPassword(user, values['password'] ?? '') })}>{t('Reset password')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => void updateUser(user, { active: !user.active })}>{user.active ? 'Disable' : 'Enable'}</button></div></td></tr>)}
+          <td><div className="admin-row-actions"><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Edit account', description: user.email, submitLabel: t('Save account'), fields: [{ name: 'name', label: 'Full name', value: user.name, minLength: 2, maxLength: 160 }, { name: 'email', label: 'Email address', value: user.email, maxLength: 254 }], onSubmit: (values) => editUser(user, values['name'] ?? '', values['email'] ?? '') })}>{t('Edit account')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Reset password', description: t(`A temporary password for ${user.name}. Tell them to change it after signing in.`), submitLabel: t('Set password'), fields: [{ name: 'password', label: t('Temporary password'), kind: 'password', minLength: 12, maxLength: 200, hint: 'At least 12 characters.' }], onSubmit: (values) => resetPassword(user, values['password'] ?? '') })}>{t('Reset password')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => void updateUser(user, { active: !user.active })}>{user.active ? 'Disable' : 'Enable'}</button></div></td></tr>)}
         {!users.length && <tr><td colSpan={5} className="empty-state">{t('No accounts are available yet.')}</td></tr>}
       </tbody></table></div>
     </section>
@@ -270,7 +270,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
     <section className="panel admin-management-section">
       <div className="panel-heading"><div><h2>{t('Departments')}</h2><p>{t('Only active departments can be selected for new requests.')}</p></div></div>
       <form className="admin-create-department" onSubmit={createDepartment}><AdminInput label={t('Department name')} value={newDepartment} onChange={setNewDepartment} required/><button className="outline-btn"><Plus size={14}/> {t('Add department')}</button></form>
-      <div className="department-list">{departments.map((department) => <div className="department-row" key={department.id}><strong>{department.name}</strong><span className={`status-pill ${department.active ? 'green' : 'orange'}`}><i/>{department.active ? 'Active' : 'Inactive'}</span><button className="outline-btn" onClick={() => setPrompt({ title: 'Rename department', submitLabel: 'Save name', fields: [{ name: 'name', label: 'Department name', value: department.name, minLength: 2, maxLength: 120 }], onSubmit: (values) => updateDepartment(department, values['name'] ?? '') })}><Pencil size={13}/> {t('Rename')}</button><button className="outline-btn" onClick={() => void toggleDepartment(department)}>{department.active ? 'Deactivate' : 'Activate'}</button></div>)}{!departments.length && <div className="archive-empty">{t('No departments have been added yet.')}</div>}</div>
+      <div className="department-list">{departments.map((department) => <div className="department-row" key={department.id}><strong>{department.name}</strong><span className={`status-pill ${department.active ? 'green' : 'orange'}`}><i/>{department.active ? 'Active' : 'Inactive'}</span><button className="outline-btn" onClick={() => setPrompt({ title: 'Rename department', submitLabel: t('Save name'), fields: [{ name: 'name', label: 'Department name', value: department.name, minLength: 2, maxLength: 120 }], onSubmit: (values) => updateDepartment(department, values['name'] ?? '') })}><Pencil size={13}/> {t('Rename')}</button><button className="outline-btn" onClick={() => void toggleDepartment(department)}>{department.active ? 'Deactivate' : 'Activate'}</button></div>)}{!departments.length && <div className="archive-empty">{t('No departments have been added yet.')}</div>}</div>
     </section>
 
     <section className="panel admin-management-section">
@@ -283,9 +283,9 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
       <div className="table-scroll"><table><thead><tr><th>{t('JOB TITLE')}</th><th>{t('DEPARTMENT')}</th><th>{t('IN USE')}</th><th></th></tr></thead><tbody>
         {jobTitles.map((title) => <tr key={title.id}>
           <td><strong>{title.name}</strong></td>
-          <td><select aria-label={`Department for ${title.name}`} value={title.departmentId} onChange={(event) => void updateJobTitle(title, { departmentId: Number(event.target.value) })}>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
+          <td><select aria-label={t(`Department for ${title.name}`)} value={title.departmentId} onChange={(event) => void updateJobTitle(title, { departmentId: Number(event.target.value) })}>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
           <td><span className={`status-pill ${title.active ? 'green' : 'orange'}`}><i/>{title.active ? 'Active' : 'Hidden'}</span></td>
-          <td><div className="admin-row-actions"><button className="outline-btn" onClick={() => setPrompt({ title: 'Rename job title', description: title.department?.name ?? '', submitLabel: 'Save name', fields: [{ name: 'name', label: 'Job title', value: title.name, minLength: 2, maxLength: 120 }], onSubmit: (values) => renameJobTitle(title, values['name'] ?? '') })}><Pencil size={13}/> {t('Rename')}</button><button className="outline-btn" onClick={() => void updateJobTitle(title, { active: !title.active })}>{title.active ? 'Hide' : 'Show'}</button></div></td>
+          <td><div className="admin-row-actions"><button className="outline-btn" onClick={() => setPrompt({ title: t('Rename job title'), description: title.department?.name ?? '', submitLabel: t('Save name'), fields: [{ name: 'name', label: 'Job title', value: title.name, minLength: 2, maxLength: 120 }], onSubmit: (values) => renameJobTitle(title, values['name'] ?? '') })}><Pencil size={13}/> {t('Rename')}</button><button className="outline-btn" onClick={() => void updateJobTitle(title, { active: !title.active })}>{title.active ? 'Hide' : 'Show'}</button></div></td>
         </tr>)}
         {!jobTitles.length && <tr><td colSpan={4} className="empty-state">{t('No job titles have been added yet.')}</td></tr>}
       </tbody></table></div>
@@ -293,7 +293,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
 
     <section className="panel admin-management-section">
       <div className="panel-heading"><div><h2>{t('Portal activity and email delivery')}</h2><p>{t('Recent workflow transitions, Admin changes, and notification delivery attempts.')}</p></div><Activity size={18} className="muted"/></div>
-      <div className="admin-activity-list">{activity.map((item) => <article className="admin-activity-row" key={item.id}><div className={`admin-activity-icon ${item.source}`}>{item.source === 'email' ? '✉' : item.source === 'admin' ? '⚙' : '↗'}</div><div className="admin-activity-copy"><strong>{activityLabel(item)}</strong><span>{item.request ? `${item.request.firstName} ${item.request.lastName} · ${item.request.employeeId}` : item.entity ? `${item.entity}${item.entityId ? ` #${item.entityId}` : ''}` : item.actorRole ? `By ${item.actorRole}${item.actorId ? ` · account ${item.actorId}` : ''}` : 'Portal workflow'}</span>{item.reason && <small>Reason: {item.reason}</small>}{item.status === 'FAILED' && item.lastError && <small className="activity-error">{item.lastError}</small>}</div><time>{new Date(item.createdAt).toLocaleString()}</time></article>)}{!activity.length && <div className="archive-empty">{t('No portal activity has been recorded yet.')}</div>}</div>
+      <div className="admin-activity-list">{activity.map((item) => <article className="admin-activity-row" key={item.id}><div className={`admin-activity-icon ${item.source}`}>{item.source === 'email' ? '✉' : item.source === 'admin' ? '⚙' : '↗'}</div><div className="admin-activity-copy"><strong>{activityLabel(item)}</strong><span>{item.request ? `${item.request.firstName} ${item.request.lastName} · ${item.request.employeeId}` : item.entity ? `${item.entity}${item.entityId ? ` #${item.entityId}` : ''}` : item.actorRole ? `By ${item.actorRole}${item.actorId ? ` · account ${item.actorId}` : ''}` : t('Portal workflow')}</span>{item.reason && <small>Reason: {item.reason}</small>}{item.status === 'FAILED' && item.lastError && <small className="activity-error">{item.lastError}</small>}</div><time>{new Date(item.createdAt).toLocaleString()}</time></article>)}{!activity.length && <div className="archive-empty">{t('No portal activity has been recorded yet.')}</div>}</div>
     </section>
 
     {prompt && <PromptDialog

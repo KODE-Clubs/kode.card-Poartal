@@ -144,5 +144,7 @@ export const requestsController = {
   marketingSend: stageAction('READY_TO_PRINT', false, (id) => `Request #${id} sent to IT for printing.`),
   marketingReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
   markPrinted: stageAction('PRINTED', false, (id) => `Request #${id} marked as printed.`),
+  /** IT sends a card back instead of printing one that would be thrown away. */
+  itReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
   adminReturn: stageAction('RETURN', true, (id) => `Request #${id} returned.`),
 };

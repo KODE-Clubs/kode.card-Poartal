@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, Check, Eye, LoaderCircle, MessageSquareWarning, Pencil, Printer, Search, SendHorizontal, UploadCloud } from 'lucide-react';
+import { ArrowRight, Check, Eye, LoaderCircle, MessageSquareWarning, Pencil, Printer, Search, SendHorizontal, Undo2, UploadCloud } from 'lucide-react';
 import { STAFF_LEVEL_LABELS, isStaffLevel } from '@kode/card-template';
 import { api, apiDownload, portalPath } from '../lib/api.js';
 import { CardPreviewDialog } from '../components/CardPreviewDialog.js';
@@ -19,7 +19,7 @@ export function LiveDashboard({ query, setQuery, role, onNavigate, onAction }: P
   const ready = q.items.filter((item) => item.status === 'READY_TO_PRINT').length;
   const countLabel = role === 'ADMIN' ? 'Total requests' : role === 'HR' ? 'HR review queue' : role === 'MARKETING' ? 'Photo queue' : role === 'IT' ? 'IT card queue' : 'My requests';
   const filtered = q.items.filter((item) => `${item.firstName} ${item.lastName} ${item.employeeId} ${item.department.name}`.toLowerCase().includes(query.toLowerCase())).slice(0, 6);
-  return <><section className="metrics-grid"><LiveMetric label={t(countLabel)} value={String(q.items.length)} note={t('Requests available to your role')}/><LiveMetric label={t('In progress')} value={String(progress)} note={t('Moving through the workflow')}/><LiveMetric label={t('Ready to print')} value={String(ready)} note={t('Validated card files')}/><LiveMetric label={t('Needs HR review')} value={String(attention)} note={t('Waiting for approval')}/></section><section className="panel table-panel"><div className="table-heading"><div><h2>{t('Recent card requests')}</h2><p>{t('Live requests available to your role')}</p></div><div className="table-actions"><label className="search-box"><Search size={16}/><input aria-label={t('Search requests')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search requests...')}/></label><button className="subtle-btn" onClick={() => onNavigate('My requests')}>{t('View my requests')} <ArrowRight size={14}/></button></div></div>{q.error && <div className="form-error">{q.error}</div>}<div className="table-scroll"><table><thead><tr><th>{t('EMPLOYEE')}</th><th>{t('DEPARTMENT')}</th><th>{t('STATUS')}</th><th>{t('UPDATED')}</th><th/></tr></thead><tbody>{filtered.map((item) => <tr key={item.id}><td><div className="employee-cell"><div className="employee-avatar">{item.firstName[0]}{item.lastName[0]}</div><div><strong>{item.firstName} {item.lastName}</strong><small>{item.employeeId}</small></div></div></td><td>{item.department.name}</td><td><StatusPill status={item.status}/></td><td className="date-cell">{formatDate(item.updatedAt, lang)}</td><td><button className="row-open" aria-label={t('View request')} onClick={() => onAction(`Request #${item.id} · ${statusView(item.status).label}`)}><ArrowRight size={16}/></button></td></tr>)}{!filtered.length && !q.error && <tr><td colSpan={5} className="empty-state">{t('No requests to show yet. Create the first card request.')}</td></tr>}</tbody></table></div><div className="form-end"><span>{t('Data loads from the portal API.')}</span>{role === 'COORDINATOR' || role === 'ADMIN' ? <button className="primary-btn" onClick={() => onNavigate('New request')}>{t('New card request')} <ArrowRight size={15}/></button> : <button className="primary-btn" onClick={() => onNavigate('My requests')}>{t('Open my queue')} <ArrowRight size={15}/></button>}</div></section></>;
+  return <><section className="metrics-grid"><LiveMetric label={t(countLabel)} value={String(q.items.length)} note={t('Requests available to your role')}/><LiveMetric label={t('In progress')} value={String(progress)} note={t('Moving through the workflow')}/><LiveMetric label={t('Ready to print')} value={String(ready)} note={t('Validated card files')}/><LiveMetric label={t('Needs HR review')} value={String(attention)} note={t('Waiting for approval')}/></section><section className="panel table-panel"><div className="table-heading"><div><h2>{t('Recent card requests')}</h2><p>{t('Live requests available to your role')}</p></div><div className="table-actions"><label className="search-box"><Search size={16}/><input aria-label={t('Search requests')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search requests...')}/></label><button className="subtle-btn" onClick={() => onNavigate('My requests')}>{t('View my requests')} <ArrowRight size={14}/></button></div></div>{q.error && <div className="form-error">{t(q.error)}</div>}<div className="table-scroll"><table><thead><tr><th>{t('EMPLOYEE')}</th><th>{t('DEPARTMENT')}</th><th>{t('STATUS')}</th><th>{t('UPDATED')}</th><th/></tr></thead><tbody>{filtered.map((item) => <tr key={item.id}><td><div className="employee-cell"><div className="employee-avatar">{item.firstName[0]}{item.lastName[0]}</div><div><strong>{item.firstName} {item.lastName}</strong><small>{item.employeeId}</small></div></div></td><td>{item.department.name}</td><td><StatusPill status={item.status}/></td><td className="date-cell">{formatDate(item.updatedAt, lang)}</td><td><button className="row-open" aria-label={t('View request')} onClick={() => onAction(`Request #${item.id} · ${statusView(item.status).label}`)}><ArrowRight size={16}/></button></td></tr>)}{!filtered.length && !q.error && <tr><td colSpan={5} className="empty-state">{t('No requests to show yet. Create the first card request.')}</td></tr>}</tbody></table></div><div className="form-end"><span>{t('Data loads from the portal API.')}</span>{role === 'COORDINATOR' || role === 'ADMIN' ? <button className="primary-btn" onClick={() => onNavigate('New request')}>{t('New card request')} <ArrowRight size={15}/></button> : <button className="primary-btn" onClick={() => onNavigate('My requests')}>{t('Open my queue')} <ArrowRight size={15}/></button>}</div></section></>;
 }
 function LiveMetric({ label, value, note }: { label: string; value: string; note: string }) { return <article className="metric-card live-metric"><div className="metric-label">{label}</div><strong>{value}</strong><small>{note}</small></article>; }
 
@@ -64,7 +64,7 @@ function StatusTracker({ status }: { status: string }) {
 
 function useRequests() {
   const [items, setItems] = useState<RequestItem[]>([]); const [error, setError] = useState(''); const [busyId, setBusyId] = useState<number | null>(null);
-  const reload = useCallback(async () => { try { const data = await api<{ items: RequestItem[] }>('/requests'); setItems(data.items); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load requests.'); } }, []);
+  const reload = useCallback(async () => { try { const data = await api<{ items: RequestItem[] }>('/requests'); setItems(data.items); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not load requests.')); } }, []);
   useEffect(() => { void reload(); }, [reload]);
   return { items, error, busyId, setBusyId, reload, setError };
 }
@@ -82,26 +82,26 @@ export function LiveReviewQueue({ onAction }: Props) {
     try {
       await api(`/requests/${item.id}/hr/${action}`, { method: 'POST', body: JSON.stringify({ version: item.version, ...(reason ? { reason } : {}), ...(returnTo ? { returnTo } : {}) }) });
       await q.reload();
-      onAction(action === 'approve' ? `Request #${item.id} approved. Marketing was notified.` : `Request #${item.id} returned to its coordinator.`);
+      onAction(action === 'approve' ? t(`Request #${item.id} approved. Marketing was notified.`) : t(`Request #${item.id} returned to its coordinator.`));
     }
     finally { q.setBusyId(null); }
   }
-  return <><Queue title={t('Waiting for HR review')} subtitle={t('Check the employee details and the front of the card, then approve, correct, or return with a reason.')} error={q.error} items={items} empty={t('No requests are waiting for HR review.')} render={(item) => <>
+  return <><Queue title={t('Waiting for HR review')} subtitle={t('Check the employee details and the front of the card, then approve, correct, or return with a reason.')} error={t(q.error)} items={items} empty={t('No requests are waiting for HR review.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     <span className="queue-time">{levelLabel(item.staffLevel)}</span>
     <button className="outline-btn" onClick={() => setPreview(item)}><Eye size={14}/> {t('Preview card')}</button>
     {mayEdit && <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setEditing(item)}><Pencil size={14}/> {t('Edit')}</button>}
     <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setReturning(item)}>{t('Return')}</button>
-    <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void act(item, 'approve').catch((cause: unknown) => q.setError(cause instanceof Error ? cause.message : 'Could not update request.'))}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <Check size={14}/>} Approve</button>
+    <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void act(item, 'approve').catch((cause: unknown) => q.setError(cause instanceof Error ? cause.message : 'Could not update request.'))}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <Check size={14}/>} {t('Approve')}</button>
     <ReturnNote item={item}/>
   </>}/>
   {preview && <CardPreviewDialog data={preview} photoUrl={portalPath(`/api/requests/${preview.id}/photo`)} onClose={() => setPreview(null)}/>}
   {editing && <RequestEditDialog request={editing} onSaved={async (message) => { await q.reload(); onAction(message); }} onClose={() => setEditing(null)}/>}
   {returning && <ReasonDialog
-    title={`Return request #${returning.id}`}
+    title={t(`Return request #${returning.id}`)}
     description={`${returning.firstName} ${returning.lastName} · ${returning.employeeId}`}
-    targets={[{ value: 'COORDINATOR', label: 'The coordinator', hint: 'They can correct the details and send it to you again.' }]}
+    targets={[{ value: 'COORDINATOR', label: 'The coordinator', hint: t('They can correct the details and send it to you again.') }]}
     onSubmit={async (reason, target) => { const item = returning; setReturning(null); await act(item, 'return', reason, target); }}
     onClose={() => setReturning(null)}
   />}
@@ -124,10 +124,10 @@ export function LivePhotoBench({ onAction }: Props) {
       await q.reload();
       // Every photo is accepted, so a small one is a warning rather than a refusal.
       onAction(saved.photo.belowPrintSize
-        ? `Edited photo saved for request #${item.id}, but it is smaller than 556 × 591 pixels and may print soft.`
-        : `Edited photo saved for request #${item.id}. Press Send when it is ready.`);
+        ? t(`Edited photo saved for request #${item.id}, but it is smaller than 556 × 591 pixels and may print soft.`)
+        : t(`Edited photo saved for request #${item.id}. Press Send when it is ready.`));
     }
-    catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not upload the photo.'); }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not upload the photo.')); }
     finally { q.setBusyId(null); }
   }
 
@@ -136,9 +136,9 @@ export function LivePhotoBench({ onAction }: Props) {
     try {
       await api(`/requests/${item.id}/marketing/send`, { method: 'POST', body: JSON.stringify({ version: item.version }) });
       await q.reload();
-      onAction(`Request #${item.id} sent on. IT can print the card.`);
+      onAction(t(`Request #${item.id} sent on. IT can print the card.`));
     }
-    catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not send the card on.'); }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not send the card on.')); }
     finally { q.setBusyId(null); }
   }
 
@@ -147,30 +147,30 @@ export function LivePhotoBench({ onAction }: Props) {
     try {
       await api(`/requests/${item.id}/marketing/return`, { method: 'POST', body: JSON.stringify({ version: item.version, reason, returnTo }) });
       await q.reload();
-      onAction(returnTo === 'HR' ? `Request #${item.id} sent back to HR.` : `Request #${item.id} returned to its coordinator.`);
+      onAction(returnTo === 'HR' ? t(`Request #${item.id} sent back to HR.`) : t(`Request #${item.id} returned to its coordinator.`));
     }
     finally { q.setBusyId(null); }
   }
 
   const items = q.items.filter((item) => item.status === 'PENDING_MARKETING');
-  return <><Queue title={t('Photo workbench')} subtitle={t('Download the original, retouch it if it needs it, upload it back, then send the card on. Retouching is optional: Send works either way, and the card crops the photo to 47:50 itself.')} error={q.error} items={items} empty={t('No photos are waiting for Marketing.')} render={(item) => <>
+  return <><Queue title={t('Photo workbench')} subtitle={t('Download the original, retouch it if it needs it, upload it back, then send the card on. Retouching is optional: Send works either way, and the card crops the photo to 47:50 itself.')} error={t(q.error)} items={items} empty={t('No photos are waiting for Marketing.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     {item.hasEditedPhoto ? <span className="status-pill green"><i/>{t('Edited photo saved')}</span> : <span className="status-pill grey"><i/>{t('Original photo')}</span>}
     <button className="outline-btn" onClick={() => setPreview(item)}><Eye size={14}/> {t('Preview card')}</button>
     <a className="outline-btn" href={portalPath(`/api/requests/${item.id}/photo?kind=original&download=1`)}>{t('Download original')}</a>
-    <label className="outline-btn upload-control"><UploadCloud size={14}/> {q.busyId === item.id ? 'Working…' : item.hasEditedPhoto ? 'Replace photo' : 'Upload edited photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={q.busyId === item.id} onChange={(event) => void upload(item, event.target.files?.[0])}/></label>
+    <label className="outline-btn upload-control"><UploadCloud size={14}/> {q.busyId === item.id ? t('Working…') : item.hasEditedPhoto ? t('Replace photo') : t('Upload edited photo')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={q.busyId === item.id} onChange={(event) => void upload(item, event.target.files?.[0])}/></label>
     <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setReturning(item)}>{t('Return')}</button>
-    <button className="primary-btn small-btn" disabled={q.busyId === item.id} title={item.hasEditedPhoto ? 'Send this card on' : 'Send the card on with the coordinator\'s photo as it is'} onClick={() => void send(item)}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <SendHorizontal size={14}/>} Send</button>
+    <button className="primary-btn small-btn" disabled={q.busyId === item.id} title={item.hasEditedPhoto ? t('Send this card on') : t('Send the card on with the coordinator\'s photo as it is')} onClick={() => void send(item)}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <SendHorizontal size={14}/>} {t('Send')}</button>
     <ReturnNote item={item}/>
   </>}/>{preview && <CardPreviewDialog data={preview} photoUrl={portalPath(`/api/requests/${preview.id}/photo`)} onClose={() => setPreview(null)}/>}
   {returning && <ReasonDialog
-    title={`Return request #${returning.id}`}
+    title={t(`Return request #${returning.id}`)}
     description={`${returning.firstName} ${returning.lastName} · ${returning.employeeId}`}
     placeholder={t('Say what needs to change, so it can be fixed in one go.')}
     targets={[
-      { value: 'COORDINATOR', label: 'The coordinator', hint: 'For a problem with the photo, or with the person.' },
-      { value: 'HR', label: 'HR', hint: 'For a problem with the details HR approved.' },
+      { value: 'COORDINATOR', label: t('The coordinator'), hint: t('For a problem with the photo, or with the person.') },
+      { value: 'HR', label: t('HR'), hint: t('For a problem with the details HR approved.') },
     ]}
     onSubmit={async (reason, target) => { const item = returning; setReturning(null); await sendBack(item, reason, target); }}
     onClose={() => setReturning(null)}
@@ -181,6 +181,7 @@ export function LivePrintQueue({ onAction }: Props) {
   const q = useRequests();
   const [preview, setPreview] = useState<RequestItem | null>(null);
   const [editing, setEditing] = useState<RequestItem | null>(null);
+  const [returning, setReturning] = useState<RequestItem | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<number[]>([]);
   const [building, setBuilding] = useState(false);
@@ -208,8 +209,22 @@ export function LivePrintQueue({ onAction }: Props) {
       else await apiDownload('/requests/print-file', { method: 'POST', body: JSON.stringify({ ids }) }, `staff-cards-${ids.length}.pdf`);
       onAction(ids.length === 1 ? t('Card PDF downloaded.') : `${ids.length} ${t('cards downloaded in one PDF.')}`);
     }
-    catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not build the card file.'); }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not build the card file.')); }
     finally { setBuilding(false); }
+  }
+
+  /// IT sends a card back instead of printing it. IT is the last pair of eyes on the
+  /// card: if the photo is not good enough, or the details are wrong and the Admin has turned
+  /// IT's own editing off, the card goes back rather than being printed and thrown away.
+  async function sendBack(item: RequestItem, reason: string, returnTo: string) {
+    q.setBusyId(item.id); q.setError('');
+    try {
+      await api(`/requests/${item.id}/it/return`, { method: 'POST', body: JSON.stringify({ version: item.version, reason, returnTo }) });
+      await q.reload();
+      onAction(returnTo === 'HR' ? t(`Request #${item.id} sent back to HR.`) : returnTo === 'MARKETING' ? t(`Request #${item.id} sent back to Marketing.`) : t(`Request #${item.id} returned to its coordinator.`));
+    }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not send the card back.')); }
+    finally { q.setBusyId(null); }
   }
 
   async function markPrinted(ids: number[]) {
@@ -219,12 +234,12 @@ export function LivePrintQueue({ onAction }: Props) {
       if (!item) continue;
       q.setBusyId(id);
       try { await api(`/requests/${id}/print`, { method: 'POST', body: JSON.stringify({ version: item.version }) }); }
-      catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not mark the card printed.'); break; }
+      catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not mark the card printed.')); break; }
       finally { q.setBusyId(null); }
     }
     setSelected([]);
     await q.reload();
-    onAction(ids.length === 1 ? 'Card marked printed.' : `${ids.length} cards marked printed.`);
+    onAction(ids.length === 1 ? t('Card marked printed.') : `${ids.length} cards marked printed.`);
   }
 
   return <><section className="panel queue-panel">
@@ -232,25 +247,38 @@ export function LivePrintQueue({ onAction }: Props) {
       <div><h2>{t('Ready to print')}</h2><p>{t('Search by name or staff ID, pick the cards you are printing, and download them as one PDF. A wrong name or staff ID can be corrected here before the card is printed.')}</p></div>
       <label className="search-box"><Search size={15}/><input aria-label={t('Search cards')} placeholder={t('Name or staff ID')} value={query} onChange={(event) => setQuery(event.target.value)}/></label>
     </div>
-    {q.error && <div className="form-error" role="alert">{q.error}</div>}
+    {q.error && <div className="form-error" role="alert">{t(q.error)}</div>}
     <div className="print-toolbar">
       <label className="print-select-all"><input type="checkbox" checked={allChosen} onChange={toggleAll} aria-label={t('Select every card in this list')}/><span>{chosen.length ? `${chosen.length} ${t('selected')}` : `${t('Select all')} ${items.length}`}</span></label>
       <button className="outline-btn" disabled={!chosen.length || building} onClick={() => void download(chosen)}>{building ? <LoaderCircle size={14}/> : <Printer size={14}/>} {t('Download')} {chosen.length || ''} {t('as one PDF')}</button>
       <button className="primary-btn small-btn" disabled={!chosen.length || q.busyId !== null} onClick={() => void markPrinted(chosen)}><Check size={14}/> {t('Mark selected printed')}</button>
     </div>
     {items.map((item) => <div className="queue-row live-queue-row" key={item.id}>
-      <input type="checkbox" className="print-check" checked={chosen.includes(item.id)} onChange={() => toggle(item.id)} aria-label={`Select the card for ${item.firstName} ${item.lastName}`}/>
+      <input type="checkbox" className="print-check" checked={chosen.includes(item.id)} onChange={() => toggle(item.id)} aria-label={t(`Select the card for ${item.firstName} ${item.lastName}`)}/>
       <Photo item={item}/>
       <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
       <button className="outline-btn" onClick={() => setPreview(item)}><Eye size={14}/> {t('Preview card')}</button>
       {mayEdit && <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setEditing(item)}><Pencil size={14}/> {t('Edit')}</button>}
       <button className="outline-btn" disabled={building} onClick={() => void download([item.id])}><Printer size={14}/> {t('Download PDF')}</button>
+      <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setReturning(item)}><Undo2 size={14}/> {t('Send back')}</button>
       <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void markPrinted([item.id])}><Check size={14}/> {t('Mark printed')}</button>
     </div>)}
-    {!items.length && !q.error && <div className="archive-empty">{query ? 'No cards match your search.' : 'No cards are ready to print.'}</div>}
+    {!items.length && !q.error && <div className="archive-empty">{query ? t('No cards match your search.') : t('No cards are ready to print.')}</div>}
   </section>
   {preview && <CardPreviewDialog data={preview} photoUrl={portalPath(`/api/requests/${preview.id}/photo`)} onClose={() => setPreview(null)}/>}
   {editing && <RequestEditDialog request={editing} as="it" onSaved={async (message) => { await q.reload(); onAction(message); }} onClose={() => setEditing(null)}/>}
+  {returning && <ReasonDialog
+    title={`${t('Send back request')} #${returning.id}`}
+    description={`${returning.firstName} ${returning.lastName} · ${returning.employeeId}`}
+    placeholder={t('Say what is wrong with the card, so it can be fixed in one go.')}
+    targets={[
+      { value: 'COORDINATOR', label: t('The coordinator'), hint: t('For a problem with the photo: they can upload a better one.') },
+      { value: 'MARKETING', label: t('Marketing'), hint: t('For a photo that needs another edit.') },
+      { value: 'HR', label: t('HR'), hint: t('For a problem with the details HR approved.') },
+    ]}
+    onSubmit={async (reason, target) => { const item = returning; setReturning(null); await sendBack(item, reason, target); }}
+    onClose={() => setReturning(null)}
+  />}
   </>;
 }
 
@@ -262,7 +290,7 @@ function matchesSearch(item: RequestItem, query: string): boolean {
 
 export function LiveArchive({ onAction }: Props) {
   const q = useRequests(); const [query, setQuery] = useState(''); const items = q.items.filter((item) => item.status === 'PRINTED' && `${item.firstName} ${item.lastName} ${item.employeeId} ${item.department.name}`.toLowerCase().includes(query.toLowerCase()));
-  return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{t('Printed card archive')}</h2><p>{t('Search a printed card. IT can rebuild the PDF for an authorized reprint.')}</p></div><label className="search-box"><Search size={15}/><input aria-label={t('Search archive')} placeholder={t('Name, staff ID or department')} value={query} onChange={(e) => setQuery(e.target.value)}/></label></div>{q.error && <div className="form-error">{q.error}</div>}{items.map((item) => <div className="queue-row" key={item.id}><Photo item={item}/><div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.department.name}</span></div><span className="status-pill green"><i/>{t('Printed')}</span><button className="outline-btn" onClick={() => void apiDownload(`/requests/${item.id}/print`, {}, `card-${item.id}.pdf`).then(() => onAction(`Rebuilt the card PDF for ${item.firstName} ${item.lastName}.`)).catch((cause: unknown) => q.setError(cause instanceof Error ? cause.message : 'Could not build the card file.'))}><Printer size={14}/> {t('Reprint')}</button></div>)}{!q.error && !items.length && <div className="archive-empty">{query ? 'No printed cards match your search.' : 'No printed cards are in the archive yet.'}</div>}</section>;
+  return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{t('Printed card archive')}</h2><p>{t('Search a printed card. IT can rebuild the PDF for an authorized reprint.')}</p></div><label className="search-box"><Search size={15}/><input aria-label={t('Search archive')} placeholder={t('Name, staff ID or department')} value={query} onChange={(e) => setQuery(e.target.value)}/></label></div>{q.error && <div className="form-error">{t(q.error)}</div>}{items.map((item) => <div className="queue-row" key={item.id}><Photo item={item}/><div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.department.name}</span></div><span className="status-pill green"><i/>{t('Printed')}</span><button className="outline-btn" onClick={() => void apiDownload(`/requests/${item.id}/print`, {}, `card-${item.id}.pdf`).then(() => onAction(`Rebuilt the card PDF for ${item.firstName} ${item.lastName}.`)).catch((cause: unknown) => q.setError(cause instanceof Error ? cause.message : t('Could not build the card file.')))}><Printer size={14}/> {t('Reprint')}</button></div>)}{!q.error && !items.length && <div className="archive-empty">{query ? t('No printed cards match your search.') : t('No printed cards are in the archive yet.')}</div>}</section>;
 }
 
 export function LiveMyRequests({ onAction }: Props) {
@@ -283,7 +311,7 @@ export function LiveMyRequests({ onAction }: Props) {
       await q.reload();
       onAction(`Request #${item.id} sent to HR.`);
     }
-    catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not send this request on.'); }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not send this request on.')); }
     finally { q.setBusyId(null); }
   }
 
@@ -295,14 +323,14 @@ export function LiveMyRequests({ onAction }: Props) {
       const saved = await api<{ photo: { belowPrintSize?: boolean } }>(`/requests/${item.id}/photo`, { method: 'POST', body });
       await q.reload();
       onAction(saved.photo.belowPrintSize
-        ? `New photo saved for request #${item.id}, but it is smaller than 556 × 591 pixels and may print soft.`
-        : `New photo saved for request #${item.id}.`);
+        ? t(`New photo saved for request #${item.id}, but it is smaller than 556 × 591 pixels and may print soft.`)
+        : t(`New photo saved for request #${item.id}.`));
     }
-    catch (cause) { q.setError(cause instanceof Error ? cause.message : 'Could not upload the photo.'); }
+    catch (cause) { q.setError(cause instanceof Error ? cause.message : t('Could not upload the photo.')); }
     finally { q.setBusyId(null); }
   }
 
-  return <><Queue title={t('Requests you submitted')} subtitle={t('Follow your staff card requests through each step. A request that comes back can be corrected here and sent on again.')} error={q.error} items={q.items} empty={t('You have not submitted any requests yet.')} render={(item) => <>
+  return <><Queue title={t('Requests you submitted')} subtitle={t('Follow your staff card requests through each step. A request that comes back can be corrected here and sent on again.')} error={t(q.error)} items={q.items} empty={t('You have not submitted any requests yet.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     <StatusTracker status={item.status}/>
@@ -311,8 +339,8 @@ export function LiveMyRequests({ onAction }: Props) {
     <button className="outline-btn" onClick={() => setPreview(item)}><Eye size={14}/> {t('Preview card')}</button>
     {mine(item) && <>
       <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setEditing(item)}><Pencil size={14}/> {t('Edit')}</button>
-      <label className="outline-btn upload-control"><UploadCloud size={14}/> {q.busyId === item.id ? 'Working…' : 'Replace photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={q.busyId === item.id} onChange={(event) => void replacePhoto(item, event.target.files?.[0])}/></label>
-      <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void resubmit(item)}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <SendHorizontal size={14}/>} {item.status === 'RETURNED' ? 'Send again' : 'Send to HR'}</button>
+      <label className="outline-btn upload-control"><UploadCloud size={14}/> {q.busyId === item.id ? t('Working…') : t('Replace photo')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={q.busyId === item.id} onChange={(event) => void replacePhoto(item, event.target.files?.[0])}/></label>
+      <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void resubmit(item)}>{q.busyId === item.id ? <LoaderCircle size={14}/> : <SendHorizontal size={14}/>} {item.status === 'RETURNED' ? 'Send again' : t('Send to HR')}</button>
     </>}
     {!mine(item) && <button className="row-open" aria-label={t('Open request')} onClick={() => onAction(`Request #${item.id} · ${statusView(item.status).label}`)}><ArrowRight size={16}/></button>}
     <ReturnNote item={item}/>
@@ -322,7 +350,7 @@ export function LiveMyRequests({ onAction }: Props) {
   </>;
 }
 
-function Queue({ title, subtitle, error, items, empty, render }: { title: string; subtitle: string; error: string; items: RequestItem[]; empty: string; render: (item: RequestItem) => ReactNode }) { return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div><span className="count-pill">{items.length} {items.length === 1 ? t('request') : t('requests')}</span></div>{error && <div className="form-error" role="alert">{error}</div>}{items.map((item) => <div className="queue-row live-queue-row" key={item.id}>{render(item)}</div>)}{!items.length && !error && <div className="archive-empty">{empty}</div>}</section>; }
+function Queue({ title, subtitle, error, items, empty, render }: { title: string; subtitle: string; error: string; items: RequestItem[]; empty: string; render: (item: RequestItem) => ReactNode }) { return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div><span className="count-pill">{items.length} {items.length === 1 ? t('request') : t('requests')}</span></div>{error && <div className="form-error" role="alert">{t(error)}</div>}{items.map((item) => <div className="queue-row live-queue-row" key={item.id}>{render(item)}</div>)}{!items.length && !error && <div className="archive-empty">{empty}</div>}</section>; }
 
 function Photo({ item }: { item: RequestItem }) { return <img className="queue-photo" src={portalPath(`/api/requests/${item.id}/photo`)} alt=""/>; }
 

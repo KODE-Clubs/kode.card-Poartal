@@ -11,14 +11,16 @@
  * Keying the table by the English sentence also means the code stays readable. `t('Sign in')`
  * says what the button says; `t('auth.signin.button')` would not.
  *
- * Arabic is written right to left. Switching the language sets `dir="rtl"` on the page itself, so
- * the browser mirrors the whole layout: the sidebar moves to the right, text aligns right, and
- * padding and margins written with `inline-start`/`inline-end` follow. Anything still written as
- * `left`/`right` in the stylesheet is mirrored by the rules in `rtl.css`.
+ * Arabic is written right to left, but the PAGE keeps its layout. Switching the language sets `lang`
+ * on the page and leaves `dir` alone: the sidebar stays on the left, cards and tables stay where they
+ * are, and only the writing changes (`rtl.css`: the Arabic font, each text run reading right to left,
+ * wider boxes for the longer Arabic words). This was the owner's choice on 28 November 2026, after the
+ * first version mirrored the whole screen.
  *
  * The choice is kept in this browser's localStorage, so a person picks their language once.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AR_MESSAGES } from './i18n-messages';
 
 export type Language = 'en' | 'ar';
 export const LANGUAGE_KEY = 'kode-language';
@@ -279,6 +281,16 @@ const AR: Record<string, string> = {
   'Waiting for approval': 'في انتظار الاعتماد',
   'You have not submitted any requests yet.': 'لسه مبعتّش أي طلبات.',
   'Email events go to n8n over a signed private route. The card PDF is built inside the portal when IT asks for it, so there is no build workflow to watch. SMTP credentials and signing keys stay in deployment secrets.': 'أحداث البريد بتروح لـ n8n على مسار خاص موقّع. وملف الكارنيه بيتعمل جوه البوابة لما الـ IT يطلبه، فمفيش عملية بناء تتابعها. وبيانات SMTP ومفاتيح التوقيع بتفضل في إعدادات النظام.',
+
+  // IT sends a card back instead of printing it: the last look at the photo, now that there is
+  // nobody between HR and the printer.
+  'Send back': 'إرجاع',
+  'Send back request': 'إرجاع الطلب',
+  'Say what is wrong with the card, so it can be fixed in one go.': 'اكتب إيه الغلط في الكارنيه، علشان يتصلّح من أول مرة.',
+  'The coordinator': 'المنسّق',
+  'HR': 'الموارد البشرية',
+  'For a problem with the photo: they can upload a better one.': 'لو المشكلة في الصورة: هو يقدر يرفع صورة أحسن.',
+  'For a problem with the details HR approved.': 'لو المشكلة في البيانات اللي الموارد البشرية اعتمدتها.',
 };
 
 type Translate = (text: string) => string;
@@ -294,7 +306,43 @@ let currentLanguage: Language = 'en';
 
 /// Translate one line. Safe to call from anywhere, component or not.
 export function t(text: string): string {
-  return currentLanguage === 'ar' ? AR[text] ?? text : text;
+  if (currentLanguage !== 'ar' || !text) return text;
+  return TABLE[text] ?? fromTemplate(text) ?? (text.includes('\n') ? text.split('\n').map(translateLine).join('\n') : text);
+}
+
+/// Everything the portal can say in Arabic: the labels above and the messages in their own file.
+const TABLE: Record<string, string> = { ...AR, ...AR_MESSAGES };
+
+/// A key written with `{name}` stands for any text there, so one line covers "Request #12 submitted
+/// to HR." and "Request #407 submitted to HR.". Built once, from the keys that contain a brace.
+const TEMPLATES = Object.keys(TABLE).filter((key) => /\{[a-z]+\}/.test(key))
+  // The line with the most fixed words in it is tried first, so "Request #{id}" cannot swallow a longer sentence.
+  .sort((a, b) => b.replace(/\{[a-z]+\}/g, '').length - a.replace(/\{[a-z]+\}/g, '').length)
+  .map((key) => {
+  const names: string[] = [];
+  const pattern = key.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{([a-z]+)\}/g, (_match, name: string) => { names.push(name); return '(.+?)'; });
+  return { regex: new RegExp(`^${pattern}$`), names, arabic: TABLE[key]! };
+});
+
+function fromTemplate(text: string): string | undefined {
+  for (const template of TEMPLATES) {
+    const found = template.regex.exec(text);
+    if (!found) continue;
+    // The pieces that were carried over are translated too: a status name, a stage name.
+    return template.names.reduce((line, name, index) => line.replaceAll(`{${name}}`, translateWord(found[index + 1] ?? '')), template.arabic);
+  }
+  return undefined;
+}
+
+function translateWord(text: string): string {
+  return TABLE[text] ?? text;
+}
+
+/// One line of a message that came as several: a bullet keeps its dot, the rest is translated.
+function translateLine(line: string): string {
+  const bullet = line.startsWith('• ') ? '• ' : '';
+  const body = bullet ? line.slice(2) : line;
+  return bullet + (TABLE[body] ?? fromTemplate(body) ?? body);
 }
 
 /// True while the portal is in Arabic, for the few places that need to know.
@@ -320,11 +368,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return stored;
   });
 
-  // The page itself carries the language and the writing direction, so the browser mirrors the
-  // layout and reads the text correctly aloud.
+  // The page carries the language (the font and the text direction in rtl.css follow it, and it
+  // makes screen readers speak Arabic); the layout direction stays left to right.
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = 'ltr';   // the layout never mirrors; see the note at the top of this file
   }, [lang]);
 
   const setLang = useCallback((next: Language) => {

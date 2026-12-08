@@ -12,7 +12,10 @@ const allowed: Partial<Record<Status, Partial<Record<Role, Status[]>>>> = {
   // Marketing sends the card on, back to the coordinator, or back to HR when the problem is with
   // the details rather than the photo (owner's instruction, 24 November 2026).
   PENDING_MARKETING: { MARKETING: ['READY_TO_PRINT', 'RETURNED', 'PENDING_HR'] },
-  READY_TO_PRINT: { IT: ['PRINTED'], ADMIN: ['RETURNED'] },
+  // IT is the last to see the card, so IT can send one back instead of printing it: to the
+  // coordinator for a new photo, to Marketing when the edited photo needs another pass, or to HR
+  // for wrong details (owner's request, kept from 26 November 2026).
+  READY_TO_PRINT: { IT: ['PRINTED', 'RETURNED', 'PENDING_MARKETING', 'PENDING_HR'], ADMIN: ['RETURNED'] },
   // A card already printed goes back through the Admin, for a reprint. IT corrects the text
   // before printing instead (see canEditFields).
   PRINTED: { ADMIN: ['RETURNED'] },

@@ -20,6 +20,7 @@
  *   POST   /:id/hr/return          HR sends it back                         HR, ADMIN
  *   POST   /:id/marketing/send     Marketing → IT                           MARKETING, ADMIN
  *   POST   /:id/marketing/return   Marketing sends it back                  MARKETING, ADMIN
+ *   POST   /:id/it/return          IT sends it back instead of printing     IT, ADMIN
  *   POST   /:id/print              mark printed                             IT, ADMIN
  *   POST   /:id/admin/return       Admin sends it back from any stage       ADMIN
  *
@@ -68,5 +69,6 @@ requestRouter.post('/:id/hr/return', hr, c.hrReturn);
 requestRouter.post('/:id/marketing/send', marketing, c.marketingSend);
 requestRouter.post('/:id/marketing/return', marketing, c.marketingReturn);
 requestRouter.patch('/:id/it', it, c.itEdit);
+requestRouter.post('/:id/it/return', it, c.itReturn);
 requestRouter.post('/:id/print', it, c.markPrinted);
 requestRouter.post('/:id/admin/return', admin, c.adminReturn);

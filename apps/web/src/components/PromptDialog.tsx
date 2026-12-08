@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { PasswordInput } from './PasswordInput.js';
 import './card-preview-dialog.css';
-import { t } from '../lib/i18n.js';
+import { isArabic, t } from '../lib/i18n.js';
 
 /// One field of a prompt dialog. `kind` picks the control: a single line, a password box, or a
 /// multi-line box for a message to another person.
@@ -61,24 +61,24 @@ export function PromptDialog({ title, description, before, fields, submitLabel =
       const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
       await onSubmit(trimmed);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'That did not work. Try again.');
+      setError(cause instanceof Error ? cause.message : t('That did not work. Try again.'));
       setBusy(false);
     }
   }
 
   return <div className="card-preview-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-    <div className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t(title)}>
       <header>
         <div>
-          <h2>{title}</h2>
-          {description ? <p>{description}</p> : null}
+          <h2>{t(title)}</h2>
+          {description ? <p>{typeof description === 'string' ? t(description) : description}</p> : null}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label={t('Close')} disabled={busy}><X size={18}/></button>
       </header>
       <form className="request-edit-form" onSubmit={(event) => void submit(event)}>
         {before}
         {fields.map((field, index) => <label className="field" key={field.name}>
-          <span>{field.label}{field.required === false ? '' : ' *'}</span>
+          <span>{t(field.label)}{field.required === false ? '' : ' *'}</span>
           {field.kind === 'textarea'
             ? <textarea
                 ref={index === 0 ? (element) => { firstField.current = element; } : undefined}
@@ -87,7 +87,7 @@ export function PromptDialog({ title, description, before, fields, submitLabel =
                 required={field.required !== false}
                 minLength={field.minLength ?? 0}
                 maxLength={field.maxLength ?? 1000}
-                placeholder={field.placeholder ?? ''}
+                placeholder={t(field.placeholder ?? '')}
                 value={values[field.name] ?? ''}
                 onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
               />
@@ -99,7 +99,7 @@ export function PromptDialog({ title, description, before, fields, submitLabel =
                   required={field.required !== false}
                   minLength={field.minLength ?? 0}
                   maxLength={field.maxLength ?? 254}
-                  placeholder={field.placeholder ?? ''}
+                  placeholder={t(field.placeholder ?? '')}
                   value={values[field.name] ?? ''}
                   onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
                 />
@@ -109,17 +109,17 @@ export function PromptDialog({ title, description, before, fields, submitLabel =
                   required={field.required !== false}
                   minLength={field.minLength ?? 0}
                   maxLength={field.maxLength ?? 254}
-                  placeholder={field.placeholder ?? ''}
+                  placeholder={t(field.placeholder ?? '')}
                   value={values[field.name] ?? ''}
                   onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
                 />}
-          {field.hint ? <small className="prompt-hint">{field.hint}</small> : null}
+          {field.hint ? <small className="prompt-hint">{t(field.hint)}</small> : null}
         </label>)}
-        {error ? <div className="form-error" role="alert">{error}</div> : null}
+        {error ? <div className="form-error" role="alert">{t(error)}</div> : null}
         <div className="request-edit-actions">
           <button type="button" className="outline-btn" onClick={onClose} disabled={busy}>{t('Cancel')}</button>
           <button type="submit" className="primary-btn small-btn" disabled={busy}>
-            {busy ? <LoaderCircle size={14} className="spin"/> : null}{busy ? 'Saving…' : submitLabel}
+            {busy ? <LoaderCircle size={14} className="spin"/> : null}{busy ? t('Saving…') : t(submitLabel)}
           </button>
         </div>
       </form>
@@ -151,28 +151,30 @@ export function ReasonDialog({ title, description, placeholder, submitLabel, tar
 }) {
   const [target, setTarget] = useState(targets[0]?.value ?? '');
   const chosen = targets.find((option) => option.value === target) ?? targets[0];
+  // In Arabic the label is simply translated; the lower-casing is only for an English sentence.
+  const who = isArabic() ? t(chosen?.label ?? 'them') : midSentence(chosen?.label ?? 'them');
 
   return <PromptDialog
     title={title}
     {...(description ? { description } : {})}
-    submitLabel={submitLabel ?? 'Send it back'}
+    submitLabel={submitLabel ?? t('Send it back')}
     before={targets.length > 1
       ? <fieldset className="return-targets">
           <legend>{t('Send it back to')}</legend>
           {targets.map((option) => <label className="return-target" key={option.value}>
             <input type="radio" name="returnTo" value={option.value} checked={target === option.value} onChange={() => setTarget(option.value)}/>
-            <span><strong>{option.label}</strong>{option.hint ? <small>{option.hint}</small> : null}</span>
+            <span><strong>{t(option.label)}</strong>{option.hint ? <small>{t(option.hint)}</small> : null}</span>
           </label>)}
         </fieldset>
-      : <p className="return-single">{t('Going back to')} <strong>{midSentence(chosen?.label ?? 'them')}</strong>.{chosen?.hint ? ` ${chosen.hint}` : ''}</p>}
+      : <p className="return-single">{t('Going back to')} <strong>{who}</strong>.{chosen?.hint ? ` ${t(chosen.hint)}` : ''}</p>}
     fields={[{
       name: 'reason',
-      label: `Message to ${midSentence(chosen?.label ?? 'them')}`,
+      label: t('Message to {who}').replace('{who}', who),
       kind: 'textarea',
       minLength: 3,
       maxLength: 1000,
       placeholder: placeholder ?? 'Say what needs to change, so it can be fixed in one go.',
-      hint: 'They see this message on the request.',
+      hint: t('They see this message on the request.'),
     }]}
     onSubmit={(values) => onSubmit(values['reason'] ?? '', target)}
     onClose={onClose}

@@ -6,7 +6,8 @@
  *                uploads the ORIGINAL photo, submits to HR.
  *   HR           approves, returns, or (if the Admin allows it) corrects requests PENDING_HR.
  *   MARKETING    uploads the EDITED photo (optional) and sends the card on to IT, or returns it.
- *   IT           downloads card PDFs and marks cards PRINTED.
+ *   IT           downloads card PDFs, marks cards PRINTED, and sends a card back (to the
+ *                coordinator, Marketing or HR) instead of printing one that is not right.
  *   ADMIN        stands in for every role at every stage.
  *
  * This file never touches `req`/`res`: it receives plain values (the signed-in user, parsed input)

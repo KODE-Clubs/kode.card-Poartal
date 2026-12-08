@@ -111,3 +111,36 @@ test('a returned request is not stuck: the coordinator corrects it, replaces the
   assert.equal(sent.body.item.status, 'PENDING_HR');
   assert.equal(sent.body.item.returnReason, null, 'the note is cleared once it has been acted on');
 });
+
+test('IT sends a card back instead of printing it: to Marketing, HR or the coordinator, always with a reason', async () => {
+  const marketing = await signIn('marketing');
+  const it = await signIn('it');
+  async function readyToPrint(employeeId: string) {
+    const { id, version } = await withMarketing(employeeId);
+    const sent = await marketing.request(`/api/requests/${id}/marketing/send`, { method: 'POST', json: { version } });
+    assert.equal(sent.body.item.status, 'READY_TO_PRINT');
+    return { id, version: sent.body.item.version as number };
+  }
+
+  const first = await readyToPrint('6101');
+  const toMarketing = await it.request(`/api/requests/${first.id}/it/return`, { method: 'POST', json: { version: first.version, reason: 'The photo is cropped too tight.', returnTo: 'MARKETING' } });
+  assert.equal(toMarketing.status, 200, JSON.stringify(toMarketing.body));
+  assert.equal(toMarketing.body.item.status, 'PENDING_MARKETING');
+  assert.equal(toMarketing.body.item.returnReason, 'The photo is cropped too tight.');
+
+  const second = await readyToPrint('6102');
+  const noReason = await it.request(`/api/requests/${second.id}/it/return`, { method: 'POST', json: { version: second.version, returnTo: 'HR' } });
+  assert.equal(noReason.status, 400, 'nobody should have to guess why a card came back');
+  const toHr = await it.request(`/api/requests/${second.id}/it/return`, { method: 'POST', json: { version: second.version, reason: 'Wrong department.', returnTo: 'HR' } });
+  assert.equal(toHr.body.item.status, 'PENDING_HR');
+
+  const third = await readyToPrint('6103');
+  const toCoordinator = await it.request(`/api/requests/${third.id}/it/return`, { method: 'POST', json: { version: third.version, reason: 'Please send a clearer photo.', returnTo: 'COORDINATOR' } });
+  assert.equal(toCoordinator.body.item.status, 'RETURNED');
+
+  // Only IT (and the Admin) has this route.
+  const hr = await signIn('hr');
+  const fourth = await readyToPrint('6104');
+  const notHr = await hr.request(`/api/requests/${fourth.id}/it/return`, { method: 'POST', json: { version: fourth.version, reason: 'x', returnTo: 'COORDINATOR' } });
+  assert.equal(notHr.status, 403);
+});

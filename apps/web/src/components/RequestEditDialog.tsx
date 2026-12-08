@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { STAFF_LEVELS, STAFF_LEVEL_LABELS, type StaffLevel } from '@kode/card-template';
-import { EMPLOYEE_ID_PREFIX, STAFF_NUMBER_LENGTH, bareEmployeeId } from '@kode/shared';
+import { EMPLOYEE_ID_PREFIX, bareEmployeeId } from '@kode/shared';
 import { api } from '../lib/api.js';
 import './card-preview-dialog.css';
 import { t } from '../lib/i18n.js';
@@ -48,7 +48,7 @@ export function RequestEditDialog({ request, as = 'hr', onSaved, onClose }: { re
         const current = data.items.find((item) => item.name === request.jobTitle);
         if (current) setForm((old) => ({ ...old, jobTitleId: String(current.id) }));
       })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load job titles.'); });
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : t('Could not load job titles.')); });
     return () => { active = false; };
   }, [request.departmentId, request.jobTitle]);
 
@@ -70,11 +70,11 @@ export function RequestEditDialog({ request, as = 'hr', onSaved, onClose }: { re
       const route = as === 'coordinator' ? `/requests/${request.id}` : `/requests/${request.id}/${as}`;
       await api(route, { method: 'PATCH', body: JSON.stringify(patch) });
       onSaved(as === 'coordinator'
-        ? `Request #${request.id} updated. Send it on when you are ready.`
-        : `Request #${request.id} corrected by ${as === 'it' ? 'IT' : 'HR'}.`);
+        ? t(`Request #${request.id} updated. Send it on when you are ready.`)
+        : t(`Request #${request.id} corrected by ${as === 'it' ? 'IT' : 'HR'}.`));
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save the correction.');
+      setError(cause instanceof Error ? cause.message : t('Could not save the correction.'));
     } finally {
       setBusy(false);
     }
@@ -89,19 +89,19 @@ export function RequestEditDialog({ request, as = 'hr', onSaved, onClose }: { re
   return <div className="card-preview-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t('Correct request')}>
       <header>
-        <div><h2>{as === 'coordinator' ? 'Edit this request' : 'Correct this request'}</h2><p>{request.department.name} · the colours follow the staff level</p></div>
+        <div><h2>{t(as === 'coordinator' ? t('Edit this request') : t('Correct this request'))}</h2><p>{request.department.name} · {t('the colours follow the staff level')}</p></div>
         <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}><X size={18}/></button>
       </header>
       <form onSubmit={save} className="request-edit-form">
-        <label className="field"><span>{t('Staff ID')}</span><span className="prefixed-input"><span className="input-prefix" aria-hidden="true">{EMPLOYEE_ID_PREFIX}</span><input value={bareEmployeeId(form.employeeId)} inputMode="numeric" pattern="[0-9]*" maxLength={STAFF_NUMBER_LENGTH} title={t('Staff ID must be exactly 4 digits.')} onChange={(event) => put('employeeId', bareEmployeeId(event.target.value).replace(/\D/g, '').slice(0, STAFF_NUMBER_LENGTH))} required/></span></label>
+        <label className="field"><span>{t('Staff ID')}</span><span className="prefixed-input"><span className="input-prefix" aria-hidden="true">{EMPLOYEE_ID_PREFIX}</span><input value={bareEmployeeId(form.employeeId)} inputMode="numeric" pattern="[0-9]*" title={t('Staff ID must contain numbers only (0-9).')} onChange={(event) => put('employeeId', bareEmployeeId(event.target.value).replace(/\D/g, ''))} required/></span></label>
         <label className="field"><span>{t('First name')}</span><input value={form.firstName} onChange={(event) => put('firstName', event.target.value)} required/></label>
         <label className="field"><span>{t('Last name')}</span><input value={form.lastName} onChange={(event) => put('lastName', event.target.value)} required/></label>
         <label className="field"><span>{t('Job title')}</span><select value={form.jobTitleId} onChange={(event) => put('jobTitleId', event.target.value)}><option value="" disabled>{t('Select job title')}</option>{jobTitles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="field"><span>{t('Staff level')}</span><select value={form.staffLevel} onChange={(event) => put('staffLevel', event.target.value)}>{STAFF_LEVELS.map((level: StaffLevel) => <option key={level} value={level}>{STAFF_LEVEL_LABELS[level]}</option>)}</select></label>
-        {error && <div className="form-error" role="alert">{error}</div>}
+        {error && <div className="form-error" role="alert">{t(error)}</div>}
         <div className="request-edit-actions">
           <button type="button" className="outline-btn" onClick={onClose}>{t('Cancel')}</button>
-          <button className="primary-btn" disabled={busy}>{busy ? 'Saving…' : 'Save correction'}</button>
+          <button className="primary-btn" disabled={busy}>{busy ? t('Saving…') : t('Save correction')}</button>
         </div>
       </form>
     </section>

@@ -8,9 +8,8 @@ test('HR can approve or return a pending request', () => {
   assert.equal(canTransition('HR', 'PENDING_HR', 'DRAFT'), false);
 });
 
-test('IT can only mark a ready card printed', () => {
+test('IT marks a ready card printed', () => {
   assert.equal(canTransition('IT', 'READY_TO_PRINT', 'PRINTED'), true);
-  assert.equal(canTransition('IT', 'READY_TO_PRINT', 'RETURNED'), false, 'only the Admin returns a built card');
   assert.equal(canTransition('IT', 'PENDING_HR', 'PRINTED'), false);
 });
 
@@ -56,4 +55,12 @@ test("Marketing's Send puts the card straight in IT's queue, with no build step 
   assert.equal(canTransition('MARKETING', 'PENDING_MARKETING', 'CARD_BUILDING'), false, 'the build step is retired');
   assert.equal(canTransition('SYSTEM', 'CARD_BUILDING', 'READY_TO_PRINT'), false, 'nothing moves out of the old build status');
   assert.equal(canTransition('ADMIN', 'BUILD_FAILED', 'CARD_BUILDING'), false);
+});
+
+test('IT can send a card back instead of printing it: to the coordinator, Marketing or HR', () => {
+  assert.equal(canTransition('IT', 'READY_TO_PRINT', 'RETURNED'), true);
+  assert.equal(canTransition('IT', 'READY_TO_PRINT', 'PENDING_MARKETING'), true);
+  assert.equal(canTransition('IT', 'READY_TO_PRINT', 'PENDING_HR'), true);
+  assert.equal(canTransition('IT', 'PRINTED', 'RETURNED'), false, 'a printed card goes back through the Admin');
+  assert.equal(canTransition('IT', 'PENDING_MARKETING', 'RETURNED'), false);
 });

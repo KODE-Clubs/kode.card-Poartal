@@ -17,7 +17,7 @@ type Dashboard = {
   };
 };
 
-const STAGE_LABELS: Record<string, string> = { hr: 'HR', marketing: 'Marketing', it: 'IT', admin: 'Administrator' };
+const STAGE_LABELS: Record<string, string> = { hr: 'HR', marketing: 'Marketing', it: t('IT'), admin: 'Administrator' };
 
 function waitingText(hours: number | null): string {
   if (hours === null) return 'nothing waiting';
@@ -38,7 +38,7 @@ export function AdminDashboard({ onAction }: { onAction: (message: string) => vo
       setData(await api<Dashboard>('/admin/dashboard'));
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the dashboard.');
+      setError(cause instanceof Error ? cause.message : t('Could not load the dashboard.'));
     }
   }, []);
 
@@ -51,7 +51,7 @@ export function AdminDashboard({ onAction }: { onAction: (message: string) => vo
       onAction(`Email #${id} is back in the queue. The worker sends it within a minute.`);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not queue that email again.');
+      setError(cause instanceof Error ? cause.message : t('Could not queue that email again.'));
     } finally { setBusy(false); }
   }
 
@@ -59,21 +59,21 @@ export function AdminDashboard({ onAction }: { onAction: (message: string) => vo
     setBusy(true);
     try {
       const result = await api<{ retried: number }>('/admin/notifications/retry-failed', { method: 'POST' });
-      onAction(result.retried ? `${result.retried} failed email(s) are back in the queue.` : 'There were no failed emails to send again.');
+      onAction(result.retried ? `${result.retried} failed email(s) are back in the queue.` : t('There were no failed emails to send again.'));
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not queue the failed emails again.');
+      setError(cause instanceof Error ? cause.message : t('Could not queue the failed emails again.'));
     } finally { setBusy(false); }
   }
 
-  if (error && !data) return <div className="form-error admin-global-error" role="alert">{error}</div>;
+  if (error && !data) return <div className="form-error admin-global-error" role="alert">{t(error)}</div>;
   if (!data) return <section className="panel admin-management-section"><p className="muted">{t('Loading the dashboard…')}</p></section>;
 
   const mail = data.email;
   const mailTone = mail.failed ? 'orange' : 'green';
 
   return <>
-    {error && <div className="form-error admin-global-error" role="alert">{error}</div>}
+    {error && <div className="form-error admin-global-error" role="alert">{t(error)}</div>}
     <section className="panel admin-management-section">
       <div className="panel-heading">
         <div><h2>{t('Where the work is')}</h2><p>Counted when this page loaded, {new Date(data.generatedAt).toLocaleTimeString()}. {data.totals.requests} requests in total, {data.totals.printedLast30Days} printed in the last 30 days.</p></div>
@@ -108,9 +108,9 @@ export function AdminDashboard({ onAction }: { onAction: (message: string) => vo
       {mail.failures.length > 0 && <div className="table-scroll"><table><thead><tr><th>{t('EMAIL')}</th><th>{t('EMPLOYEE')}</th><th>{t('TRIES')}</th><th>{t('LAST ERROR')}</th><th></th></tr></thead><tbody>
         {mail.failures.map((failure) => <tr key={failure.id}>
           <td><div className="user-info"><strong>{failure.event.replaceAll('.', ' ').replaceAll('_', ' ')}</strong><small>#{failure.id} · {new Date(failure.createdAt).toLocaleString()}</small></div></td>
-          <td>{failure.request ? `${failure.request.firstName} ${failure.request.lastName} · ${failure.request.employeeId}` : `Request #${failure.requestId}`}</td>
+          <td>{failure.request ? `${failure.request.firstName} ${failure.request.lastName} · ${failure.request.employeeId}` : t(`Request #${failure.requestId}`)}</td>
           <td>{failure.attempts}</td>
-          <td className="dashboard-error-cell">{failure.lastError ?? 'No error recorded.'}</td>
+          <td className="dashboard-error-cell">{failure.lastError ?? t('No error recorded.')}</td>
           <td><button type="button" className="outline-btn" disabled={busy} onClick={() => void retry(failure.id)}><RefreshCw size={13}/> {t('Send again')}</button></td>
         </tr>)}
       </tbody></table></div>}

@@ -608,3 +608,26 @@ number until somebody edits it, and will be refused at that point.
 Verified: `apps/api/test/employee-id.test.ts` checks that 1, 2, 3, 5 and 57 digits are all refused
 with the length message and that four digits pass; 26 unit tests, 47 database tests and 2
 rate-limit tests pass.
+
+## Marketing is back in the process; automatic photo editing is parked (8 Dec 2026)
+
+The owner tried automating Marketing's photo step for about two weeks (the photo-prep service from
+26 November, then an AI editor through n8n) and concluded it does not fit the flow. Marketing is
+back: Coordinator → HR → Marketing → IT, exactly as on 25 November 2026 — the Photo workbench, its
+upload of the EDITED photo, Send, Marketing's return, the Marketing recipient address and the
+"Waiting for Marketing" dashboard row.
+
+- **Removed:** `services/photo-prep`, `photo-prep.job.ts` / `photo-prep.client.ts`, the worker's
+  photo round, the `photo-prep` container in `docker-compose.yml` and the `PHOTO_PREP_*` settings.
+  The 25 Nov code was rebuilt from that day's file versions, since git history starts later.
+- **Kept from after 26 Nov, at the owner's request:**
+  - *Arabic keeps the layout, and every message is in Arabic* (28 Nov, see above). The new
+    Marketing-screen sentences were added to `lib/i18n-messages.ts`.
+  - *IT can send a card back* (`POST /:id/it/return`, reason required). With Marketing back, IT
+    can send it to Marketing for another edit of the photo, as well as to the coordinator or HR.
+- **The photo automation is not deleted.** It is on the local-only branch `local/photo-ai-edit`
+  (tag `photo-automation-2026-12-08`), never pushed.
+- `PENDING_MARKETING` and `Role.MARKETING` never left the database enums, so no migration.
+
+Verified: API, worker and web typecheck, lint clean, web build OK; 27 unit tests, 48 database tests
+(including a new one for IT's send-back) and 2 rate-limit tests pass.

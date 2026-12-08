@@ -36,7 +36,7 @@ export function App() {
 
   function go(next: Page) { setPage(next); setMenuOpen(false); }
   async function signOut() { await logout().catch(() => undefined); setUser(null); }
-  function action(message: string) { setNotice(message); window.setTimeout(() => setNotice(''), 3200); }
+  function action(message: string) { setNotice(t(message)); window.setTimeout(() => setNotice(''), 3200); }
 
   if (!authReady) return <main className="login-screen"><div className="login-card">{t('Loading secure portal…')}</div></main>;
   if (!user) return <LoginPage onLogin={setUser} />;
