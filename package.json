@@ -28,7 +28,7 @@
   },
   "overrides": {
     "signal-exit": "3.0.7",
-    "confbox": "0.3.1",
+    "confbox": "0.3.2",
     "effect": "3.22.6",
     "cross-spawn": "7.1.2"
   },
@@ -36,12 +36,12 @@
     "@eslint/js": "9.39.1",
     "axe-core": "4.14.1",
     "concurrently": "9.2.1",
-    "confbox": "0.3.1",
+    "confbox": "0.3.2",
     "eslint": "9.39.1",
     "playwright": "1.66.0",
     "signal-exit": "3.0.7",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.48.0"
+    "typescript-eslint": "8.75.0"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
