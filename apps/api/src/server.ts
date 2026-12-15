@@ -11,9 +11,15 @@ import { logger } from './config/logger.js';
 
 const server = app.listen(env.PORT, env.HOST, () => logger.info({ host: env.HOST, port: env.PORT, logLevel: env.LOG_LEVEL }, 'API listening'));
 
+// Longer than nginx's keep-alive (75 s), so the API never closes a connection nginx is about to
+// reuse, which shows up as sporadic 502s.
+server.keepAliveTimeout = 80_000;
+server.headersTimeout = 85_000;
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     logger.info({ signal }, 'API stopping');
+    server.closeIdleConnections();
     server.close(() => {
       logger.info({ signal }, 'API stopped');
       clearTimeout(forceExit);
