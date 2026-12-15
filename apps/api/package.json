@@ -29,7 +29,7 @@
     "connect-pg-simple": "10.0.0",
     "cors": "2.8.5",
     "dotenv": "16.6.1",
-    "effect": "3.22.6",
+    "effect": "4.2.1",
     "express": "5.1.0",
     "express-rate-limit": "8.7.6",
     "express-session": "1.18.2",
