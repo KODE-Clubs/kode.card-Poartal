@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers, so they must keep Unix line endings on Windows too.
+*.sh text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf

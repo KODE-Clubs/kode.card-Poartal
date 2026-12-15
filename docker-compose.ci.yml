@@ -1,0 +1,14 @@
+# Used only by CI and local smoke runs: publishes the portal on a host port so a test can reach
+# it, and does not need the printer-portal and n8n networks to exist on this machine.
+#   docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
+services:
+  nginx:
+    ports: ["8080:80"]
+    volumes: ["./infra/nginx/ci.conf:/etc/nginx/conf.d/default.conf:ro"]
+networks:
+  n8n:
+    name: ci-n8n
+    external: false
+  caddy:
+    name: ci-caddy
+    external: false
