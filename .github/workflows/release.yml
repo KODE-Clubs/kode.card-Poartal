@@ -1,0 +1,156 @@
+name: Release
+
+# A version tag (v1.2.3) builds the three images, pushes them to GitHub's container registry and,
+# when the production runner is set up, updates the live portal and checks it afterwards.
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Also deploy to production after publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Check CI passed on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Refuse to publish a commit whose CI did not pass
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ok=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$ok" -lt 1 ]; then
+            echo "::error::CI has not passed on commit $GITHUB_SHA. Wait for the green check on the commit, then run this again."
+            exit 1
+          fi
+
+  publish:
+    name: Publish images
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      owner: ${{ steps.meta.outputs.owner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: api, dockerfile: apps/api/Dockerfile }
+          - { name: worker, dockerfile: apps/worker/Dockerfile }
+          - { name: web, dockerfile: apps/web/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; else echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: docker_meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ steps.meta.outputs.owner }}/kode-card-portal-${{ matrix.name }}
+          tags: |
+            type=ref,event=tag
+            type=sha
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+          labels: ${{ steps.docker_meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          provenance: true
+          sbom: true
+
+  deploy:
+    name: Deploy to production
+    needs: publish
+    # Runs only when the production runner exists AND someone turned deployment on:
+    # Settings > Secrets and variables > Actions > Variables > DEPLOY_ENABLED = true.
+    if: ${{ vars.DEPLOY_ENABLED == 'true' && (startsWith(github.ref, 'refs/tags/') || inputs.deploy) }}
+    # A self-hosted runner installed on the PC that runs the portal (Settings > Actions > Runners,
+    # label it "card-portal"). Nothing from outside your network can reach that PC, so the runner
+    # reaches out to GitHub, not the other way round.
+    runs-on: [self-hosted, card-portal]
+    environment: production   # add required reviewers on this environment for a manual approval step
+    permissions:
+      contents: read
+      packages: read
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+        # The folder on the runner PC that holds the portal's .env and compose file (a git clone).
+        working-directory: ${{ vars.PORTAL_DIR }}
+    steps:
+      - name: Bring the compose file and infra folder up to this release
+        run: |
+          git fetch origin "${{ github.sha }}"
+          git checkout FETCH_HEAD -- docker-compose.yml infra tests/smoke
+      - name: Remember what is running now, so we can go back
+        run: |
+          docker compose images --format json > "$RUNNER_TEMP/previous-images.json" || true
+          echo "PREVIOUS_TAG=$(cat .deployed-tag 2>/dev/null || echo none)" >> "$GITHUB_ENV"
+      - name: Back up before touching anything
+        run: |
+          # The backup container only exists once this release's compose file has been started once.
+          docker compose up -d --no-build postgres backup
+          docker compose exec -T backup sh -c "tr -d '\\r' < /backup.sh | sh"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull and start the new version
+        env:
+          API_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-api:${{ needs.publish.outputs.tag }}
+          WORKER_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-worker:${{ needs.publish.outputs.tag }}
+          WEB_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-web:${{ needs.publish.outputs.tag }}
+        run: |
+          docker compose pull api worker web
+          docker compose up -d --no-build --remove-orphans --wait --wait-timeout 180
+          echo "${{ needs.publish.outputs.tag }}" > .deployed-tag
+      - name: Check the live portal
+        env:
+          BASE_URL: ${{ vars.PORTAL_URL }}
+          # Optional: a dedicated Admin account lets the check also sign in. Without them it only checks the public parts.
+          ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+        run: node --test tests/smoke/smoke.mjs
+      - name: Roll back if the check failed
+        if: failure() && env.PREVIOUS_TAG != 'none'
+        env:
+          API_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-api:${{ env.PREVIOUS_TAG }}
+          WORKER_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-worker:${{ env.PREVIOUS_TAG }}
+          WEB_IMAGE: ghcr.io/${{ needs.publish.outputs.owner }}/kode-card-portal-web:${{ env.PREVIOUS_TAG }}
+        run: |
+          docker compose up -d --no-build --remove-orphans --wait --wait-timeout 180
+          echo "${{ env.PREVIOUS_TAG }}" > .deployed-tag
+          echo "::error::The new version failed its check and ${{ env.PREVIOUS_TAG }} was put back."
