@@ -29,6 +29,8 @@ const env = {
   PORTAL_INTERNAL_KEY: process.env.PORTAL_INTERNAL_KEY ?? 'test-internal-key-value-12345678',
   // Nothing may reach the real automation from a test run.
   N8N_BASE_URL: 'http://127.0.0.1:1',
+  // The card-PDF tests start a stand-in for Gotenberg on this port.
+  GOTENBERG_URL: 'http://127.0.0.1:39871',
 };
 
 const migrate = spawnSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: apiDir, stdio: 'inherit', env, shell });

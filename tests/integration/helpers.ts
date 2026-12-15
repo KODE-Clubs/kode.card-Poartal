@@ -29,6 +29,16 @@ export class PortalClient {
     return { status: response.status, body: parsed as any };
   }
 
+  /// Like request(), but hands back the raw Response, for a file such as a PDF or a photo.
+  async raw(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    if (this.cookie) headers.set('cookie', this.cookie);
+    if (this.csrfToken) headers.set('x-csrf-token', this.csrfToken);
+    let body = init.body;
+    if (init.json !== undefined) { headers.set('content-type', 'application/json'); body = JSON.stringify(init.json); }
+    return fetch(`${this.baseUrl}${path}`, { ...init, headers, body });
+  }
+
   /// Starts a session and takes the CSRF token, which every state-changing call must send.
   async prepareCsrf(): Promise<void> {
     const csrf = await this.request('/api/auth/csrf');

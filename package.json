@@ -21,7 +21,10 @@
     "db:generate": "npm run db:generate -w @kode/api",
     "db:migrate": "npm run db:migrate -w @kode/api",
     "db:seed": "npm run db:seed -w @kode/api",
-    "db:reset-admin": "npm run db:reset-admin -w @kode/api --"
+    "db:reset-admin": "npm run db:reset-admin -w @kode/api --",
+    "test:smoke": "node --test tests/smoke/smoke.mjs",
+    "test:e2e": "node --test tests/e2e/ui.test.mjs",
+    "typecheck": "npm run build"
   },
   "overrides": {
     "signal-exit": "3.0.7",
@@ -29,9 +32,11 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
+    "axe-core": "4.14.1",
     "concurrently": "9.2.1",
     "confbox": "0.3.1",
     "eslint": "9.39.1",
+    "playwright": "1.66.0",
     "signal-exit": "3.0.7",
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.0"

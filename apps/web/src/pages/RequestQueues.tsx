@@ -63,10 +63,10 @@ function StatusTracker({ status }: { status: string }) {
 }
 
 function useRequests() {
-  const [items, setItems] = useState<RequestItem[]>([]); const [error, setError] = useState(''); const [busyId, setBusyId] = useState<number | null>(null);
-  const reload = useCallback(async () => { try { const data = await api<{ items: RequestItem[] }>('/requests'); setItems(data.items); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not load requests.')); } }, []);
+  const [items, setItems] = useState<RequestItem[]>([]); const [error, setError] = useState(''); const [busyId, setBusyId] = useState<number | null>(null); const [loading, setLoading] = useState(true);
+  const reload = useCallback(async () => { try { const data = await api<{ items: RequestItem[] }>('/requests'); setItems(data.items); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not load requests.')); } finally { setLoading(false); } }, []);
   useEffect(() => { void reload(); }, [reload]);
-  return { items, error, busyId, setBusyId, reload, setError };
+  return { items, error, loading, busyId, setBusyId, reload, setError };
 }
 
 export function LiveReviewQueue({ onAction }: Props) {
@@ -86,7 +86,7 @@ export function LiveReviewQueue({ onAction }: Props) {
     }
     finally { q.setBusyId(null); }
   }
-  return <><Queue title={t('Waiting for HR review')} subtitle={t('Check the employee details and the front of the card, then approve, correct, or return with a reason.')} error={t(q.error)} items={items} empty={t('No requests are waiting for HR review.')} render={(item) => <>
+  return <><Queue loading={q.loading} title={t('Waiting for HR review')} subtitle={t('Check the employee details and the front of the card, then approve, correct, or return with a reason.')} error={t(q.error)} items={items} empty={t('No requests are waiting for HR review.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     <span className="queue-time">{levelLabel(item.staffLevel)}</span>
@@ -153,7 +153,7 @@ export function LivePhotoBench({ onAction }: Props) {
   }
 
   const items = q.items.filter((item) => item.status === 'PENDING_MARKETING');
-  return <><Queue title={t('Photo workbench')} subtitle={t('Download the original, retouch it if it needs it, upload it back, then send the card on. Retouching is optional: Send works either way, and the card crops the photo to 47:50 itself.')} error={t(q.error)} items={items} empty={t('No photos are waiting for Marketing.')} render={(item) => <>
+  return <><Queue loading={q.loading} title={t('Photo workbench')} subtitle={t('Download the original, retouch it if it needs it, upload it back, then send the card on. Retouching is optional: Send works either way, and the card crops the photo to 47:50 itself.')} error={t(q.error)} items={items} empty={t('No photos are waiting for Marketing.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     {item.hasEditedPhoto ? <span className="status-pill green"><i/>{t('Edited photo saved')}</span> : <span className="status-pill grey"><i/>{t('Original photo')}</span>}
@@ -263,7 +263,7 @@ export function LivePrintQueue({ onAction }: Props) {
       <button className="outline-btn" disabled={q.busyId === item.id} onClick={() => setReturning(item)}><Undo2 size={14}/> {t('Send back')}</button>
       <button className="primary-btn small-btn" disabled={q.busyId === item.id} onClick={() => void markPrinted([item.id])}><Check size={14}/> {t('Mark printed')}</button>
     </div>)}
-    {!items.length && !q.error && <div className="archive-empty">{query ? t('No cards match your search.') : t('No cards are ready to print.')}</div>}
+    {!q.loading && !items.length && !q.error && <div className="archive-empty">{query ? t('No cards match your search.') : t('No cards are ready to print.')}</div>}
   </section>
   {preview && <CardPreviewDialog data={preview} photoUrl={portalPath(`/api/requests/${preview.id}/photo`)} onClose={() => setPreview(null)}/>}
   {editing && <RequestEditDialog request={editing} as="it" onSaved={async (message) => { await q.reload(); onAction(message); }} onClose={() => setEditing(null)}/>}
@@ -330,7 +330,7 @@ export function LiveMyRequests({ onAction }: Props) {
     finally { q.setBusyId(null); }
   }
 
-  return <><Queue title={t('Requests you submitted')} subtitle={t('Follow your staff card requests through each step. A request that comes back can be corrected here and sent on again.')} error={t(q.error)} items={q.items} empty={t('You have not submitted any requests yet.')} render={(item) => <>
+  return <><Queue loading={q.loading} title={t('Requests you submitted')} subtitle={t('Follow your staff card requests through each step. A request that comes back can be corrected here and sent on again.')} error={t(q.error)} items={q.items} empty={t('You have not submitted any requests yet.')} render={(item) => <>
     <Photo item={item}/>
     <div className="queue-person"><strong>{item.firstName} {item.lastName}</strong><span>{item.employeeId} · {item.jobTitle} · {item.department.name}</span></div>
     <StatusTracker status={item.status}/>
@@ -350,7 +350,7 @@ export function LiveMyRequests({ onAction }: Props) {
   </>;
 }
 
-function Queue({ title, subtitle, error, items, empty, render }: { title: string; subtitle: string; error: string; items: RequestItem[]; empty: string; render: (item: RequestItem) => ReactNode }) { return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div><span className="count-pill">{items.length} {items.length === 1 ? t('request') : t('requests')}</span></div>{error && <div className="form-error" role="alert">{t(error)}</div>}{items.map((item) => <div className="queue-row live-queue-row" key={item.id}>{render(item)}</div>)}{!items.length && !error && <div className="archive-empty">{empty}</div>}</section>; }
+function Queue({ title, subtitle, error, items, empty, render, loading = false }: { loading?: boolean; title: string; subtitle: string; error: string; items: RequestItem[]; empty: string; render: (item: RequestItem) => ReactNode }) { return <section className="panel queue-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div><span className="count-pill">{items.length} {items.length === 1 ? t('request') : t('requests')}</span></div>{error && <div className="form-error" role="alert">{t(error)}</div>}{items.map((item) => <div className="queue-row live-queue-row" key={item.id}>{render(item)}</div>)}{loading && !items.length && !error && <div className="skeleton-list" role="status" aria-label={t('Loading…')}><div className="skeleton-row" /><div className="skeleton-row" /><div className="skeleton-row" /></div>}{!loading && !items.length && !error && <div className="archive-empty">{empty}</div>}</section>; }
 
 function Photo({ item }: { item: RequestItem }) { return <img className="queue-photo" src={portalPath(`/api/requests/${item.id}/photo`)} alt=""/>; }
 

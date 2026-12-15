@@ -18,6 +18,7 @@ import { Copy, LoaderCircle, Mail, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useLanguage } from '../lib/i18n.js';
 import './card-preview-dialog.css';
+import { useDialogFocus } from '../lib/useDialogFocus.js';
 
 type Contact = { email: string; stage: 'it' | 'admin' | 'none' };
 
@@ -60,8 +61,14 @@ export function SupportDialog({ user, page, onClose, onAction }: {
     catch { setError(t('Could not copy the address. Please select it and copy it by hand.')); }
   }
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   return <div className="card-preview-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="card-preview-modal" role="dialog" aria-modal="true" aria-label={t('Contact support')}>
+    <div ref={dialogRef} className="card-preview-modal" role="dialog" aria-modal="true" aria-label={t('Contact support')}>
       <header>
         <div><h2>{t('Contact support')}</h2><p>{t('Your message goes to the team that looks after this portal.')}</p></div>
         <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18}/></button>

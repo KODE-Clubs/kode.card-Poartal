@@ -5,6 +5,7 @@ import { EMPLOYEE_ID_PREFIX, bareEmployeeId } from '@kode/shared';
 import { api } from '../lib/api.js';
 import './card-preview-dialog.css';
 import { t } from '../lib/i18n.js';
+import { useDialogFocus } from '../lib/useDialogFocus.js';
 
 export type EditableRequest = {
   id: number;
@@ -86,8 +87,9 @@ export function RequestEditDialog({ request, as = 'hr', onSaved, onClose }: { re
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const dialogRef = useDialogFocus<HTMLElement>();
   return <div className="card-preview-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t('Correct request')}>
+    <section ref={dialogRef} className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t('Correct request')}>
       <header>
         <div><h2>{t(as === 'coordinator' ? t('Edit this request') : t('Correct this request'))}</h2><p>{request.department.name} · {t('the colours follow the staff level')}</p></div>
         <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}><X size={18}/></button>

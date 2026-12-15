@@ -41,7 +41,7 @@ export function App() {
     return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
   }, []);
 
-  function go(next: Page) { setPage(next); setMenuOpen(false); }
+  function go(next: Page) { setPage(next); setMenuOpen(false); window.setTimeout(() => document.getElementById('main')?.focus({ preventScroll: true }), 0); }
   async function signOut() { await logout().catch(() => undefined); setUser(null); }
   function action(message: string) { setNotice(t(message)); window.setTimeout(() => setNotice(''), 3200); }
 
@@ -62,6 +62,7 @@ export function App() {
   const visibleLinks = links.filter((link) => (rolePages[user.role] ?? ['Dashboard']).includes(link.label));
 
   return <div className="app-shell">
+    <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>{t('Skip to main content')}</a>
     {menuOpen && <button className="mobile-scrim" aria-label={t('Close navigation')} onClick={() => setMenuOpen(false)} />}
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-mark brand-logo" src={logoUrl} alt="" width={32} height={32} /><span>{t('Card Portal')}</span><button className="icon-btn close-menu" onClick={() => setMenuOpen(false)} aria-label={t('Close menu')}><X size={19} /></button></div>
@@ -74,14 +75,14 @@ export function App() {
     </aside>
     <div className="main-column">
       <header className="topbar"><button className="icon-btn open-menu" onClick={() => setMenuOpen(true)} aria-label={t('Open menu')}><Menu size={21} /></button><div className="breadcrumbs"><span>{t('Portal')}</span><span className="crumb-slash">/</span><strong>{t(page)}</strong></div><div className="topbar-right"><span className="today-label">{t('Kode Club staff ID cards')}</span><LanguageSwitch /><ThemeSwitch /><div className="top-avatar">{user.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}</div><div className="top-user"><strong>{user.name}</strong><small>{user.role}</small></div><button className="signout-btn" onClick={signOut}><LogOut size={16} strokeWidth={2} /><span>{t('Sign out')}</span></button></div></header>
-      <main className="page-content">
+      <main id="main" tabIndex={-1} className="page-content">
         <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> {t('KODE CLUB CARD PORTAL')}</div><h1>{page === 'Dashboard' ? t('Good morning') : t(page)}</h1><p className="welcome-subtitle">{t(page === 'Dashboard' ? 'Here’s what’s happening with your team’s ID cards today.' : pageDescription(page))}</p></div>{rolePages[user.role]?.includes('New request') && <button className="primary-btn" onClick={() => go('New request')}><Plus size={17} strokeWidth={2.3} /> {t('New card request')}</button>}</div>
         {page === 'Dashboard' ? <Dashboard query={query} setQuery={setQuery} role={user.role} onNavigate={go} onAction={action} /> : <PageContent page={page} user={user} onAction={action} />}
         <footer className="footer"><span>© 2026 {t('Kode Club')}</span><span className="footer-status"><i /> {t('Portal connected')}</span><span>{t('Need help?')} <button onClick={() => setSupportOpen(true)}>{t('Contact support')}</button></span></footer>
       </main>
     </div>
     {supportOpen && <SupportDialog user={user} page={page} onClose={() => setSupportOpen(false)} onAction={action} />}
-    {notice && <div className="toast"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label={t('Dismiss')}><X size={15} /></button></div>}
+    {notice && <div className="toast" role="status" aria-live="polite"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label={t('Dismiss')}><X size={15} /></button></div>}
   </div>;
 }
 

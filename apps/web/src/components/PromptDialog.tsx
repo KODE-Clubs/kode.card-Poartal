@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { PasswordInput } from './PasswordInput.js';
 import './card-preview-dialog.css';
+import { useDialogFocus } from '../lib/useDialogFocus.js';
 import { isArabic, t } from '../lib/i18n.js';
 
 /// One field of a prompt dialog. `kind` picks the control: a single line, a password box, or a
@@ -66,8 +67,9 @@ export function PromptDialog({ title, description, before, fields, submitLabel =
     }
   }
 
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   return <div className="card-preview-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-    <div className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t(title)}>
+    <div ref={dialogRef} className="card-preview-modal card-preview-modal-single" role="dialog" aria-modal="true" aria-label={t(title)}>
       <header>
         <div>
           <h2>{t(title)}</h2>

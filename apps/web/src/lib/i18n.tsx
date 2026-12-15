@@ -101,6 +101,8 @@ const AR: Record<string, string> = {
   'Here’s what’s happening with your team’s ID cards today.': 'ده اللي بيحصل في كارنيهات فريقك النهارده.',
   'Department': 'قسم',
   'Dismiss': 'إغلاق',
+  'Skip to main content': 'تخطَّ إلى المحتوى الرئيسي',
+  'Loading…': 'جارٍ التحميل…',
 
   // --- page headings and their one-line descriptions ---
   'Enter the employee details and photo, then send the request to HR.': 'اكتب بيانات الموظف وارفع الصورة، وبعدين ابعت الطلب للموارد البشرية.',
