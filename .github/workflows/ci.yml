@@ -80,8 +80,9 @@ jobs:
 
       - name: Lint the Compose files and the Dockerfiles' build context
         run: |
+          # .env.example is blank on purpose; give the two required values a dummy so Compose can check the files.
           cp .env.example .env
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
+          POSTGRES_PASSWORD=ci PUBLIC_BASE_URL=http://localhost:8080 docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
 
       - name: Write a throw-away .env for CI
         run: |

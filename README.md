@@ -13,7 +13,8 @@ by the portal itself when IT asks for it, so nothing is stored that can go stale
 
 - Node.js 24 and npm 11
 - Docker Desktop with Docker Compose
-- A copy of `.env.example` named `.env`
+- A copy of `.env.example` named `.env`, with the values filled in (the template is blank: set the secrets
+  and addresses marked REQUIRED in it, using the command shown at its top to generate random ones)
 
 ## Run the full stack with Docker
 

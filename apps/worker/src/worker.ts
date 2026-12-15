@@ -2,10 +2,10 @@ import { writeFile } from 'node:fs/promises';
 import pino from 'pino';
 import { dispatchBatch } from '@kode/api/outbox';
 
-const logger = pino({ level: process.env.LOG_LEVEL ?? 'info' });
+const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 /// The Docker health check reads this file's age: if the polling loop stops (a hung database
 /// call, a crash that did not exit), the file goes stale and Docker restarts the container.
-const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? '/tmp/worker-heartbeat';
+const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE || '/tmp/worker-heartbeat';
 let busy = false;
 let stopping = false;
 let running: Promise<void> = Promise.resolve();

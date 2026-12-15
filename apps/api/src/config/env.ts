@@ -69,7 +69,10 @@ export const envSchema = z.object({
   LOG_PRETTY: z.stringbool().default(false),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// .env.example ships with every value empty. An empty variable means "not set", so the default below
+// applies (and a required one fails clearly) instead of an empty string being read as a value.
+const configured = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== ''));
+const parsed = envSchema.safeParse(configured);
 if (!parsed.success) {
   console.error('Invalid environment configuration:', z.treeifyError(parsed.error));
   process.exit(1);
