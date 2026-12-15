@@ -15,18 +15,18 @@
     "@kode/card-template": "0.1.0",
     "@kode/shared": "0.1.0",
     "lucide-react": "0.554.0",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "react-router-dom": "7.9.6"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "5.1.1",
     "vite": "7.2.2"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.68.8",
-    "@rollup/rollup-linux-x64-musl": "4.68.8"
+    "@rollup/rollup-linux-x64-gnu": "4.70.2",
+    "@rollup/rollup-linux-x64-musl": "4.70.2"
   }
 }
