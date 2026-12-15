@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { AppError } from '../../common/errors/app-error.js';
 import { env } from '../../config/env.js';
 
@@ -56,7 +56,7 @@ export async function normalizeStaffPhoto(buffer: Buffer): Promise<NormalizedPho
     throw new AppError('PHOTO_TYPE_INVALID', 'That file is not a JPG, PNG or WebP image. Choose a photo.');
   }
 
-  let source: sharp.Metadata;
+  let source: Metadata;
   try { source = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata(); }
   catch { throw new AppError('PHOTO_DECODE_FAILED', 'The selected image could not be decoded. Try saving it again as a JPG.'); }
 

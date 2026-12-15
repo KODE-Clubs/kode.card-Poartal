@@ -28,7 +28,9 @@
   },
   "overrides": {
     "signal-exit": "3.0.7",
-    "confbox": "0.3.1"
+    "confbox": "0.3.1",
+    "effect": "3.22.6",
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
