@@ -401,7 +401,8 @@ main:focus{outline:none}
 a:focus-visible,[tabindex]:focus-visible,summary:focus-visible,.nav-item:focus-visible,.icon-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible{outline-offset:0}
 /* Small icon buttons keep their look but get a 44px tap area. */
-.password-toggle,.icon-btn,.row-open,.language-switch button,.theme-switch button{position:relative}
+.icon-btn,.row-open,.language-switch button,.theme-switch button{position:relative}
+/* The eye stays absolutely positioned inside its box (see .password-input); its ::after tap area works from there. */
 .password-toggle::after,.icon-btn::after,.row-open::after,.language-switch button::after,.theme-switch button::after{content:'';position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 /* Loading placeholder shown instead of a misleading "nothing here" while a queue loads. */
 .skeleton-list{display:grid;gap:10px;margin-top:8px}

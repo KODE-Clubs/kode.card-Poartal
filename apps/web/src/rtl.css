@@ -10,17 +10,20 @@
  *   1. its own font, and no letter-spacing (spacing between Arabic letters breaks their joining),
  *   2. each run of text reading right to left (`unicode-bidi: plaintext` decides it per line, so an
  *      English name or a staff ID inside an Arabic sentence stays in its own order),
- *   3. room: Arabic words are longer than the English ones, so the sidebar is wider and boxes grow
- *      with their text instead of squeezing it into the English-sized space.
+ *   3. room: Arabic words are longer than the English ones, so boxes grow in height and wrap their
+ *      text instead of the sidebar getting wider (the page must not resize when the language changes).
  *
  * Text is kept flush LEFT, like the English, in the one rule marked "alignment" below. Change that
  * line to `text-align: start` if the Arabic text should sit against the right edge of its box.
  */
 
 /* 1. Font ------------------------------------------------------------------------------------ */
-html[lang="ar"] body { font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
-/* Headings and buttons name their own font in styles.css (Manrope, which has no Arabic letters). */
-html[lang="ar"] :is(h1, h2, h3, h4, h5, h6, strong, b, th, td, button, input, select, textarea, .brand, .eyebrow) { font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
+/* Same faces as English: Latin letters, digits, names and e-mail addresses keep DM Sans (or Manrope
+   where the English page uses it), and Noto Kufi Arabic only supplies the Arabic letters. The first
+   version swapped whole elements to Kufi, so an English name inside an Arabic sentence changed face
+   and size from one element to the next. A font that lacks a letter hands it to the next in the list. */
+html[lang="ar"] body, html[lang="ar"] :is(button, input, select, textarea) { font-family: 'DM Sans', 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
+html[lang="ar"] :is(h1, h2, h3, h4, h5, h6, .brand, .login-brand, .metric-bottom strong, .mini-stat strong, .live-metric strong) { font-family: 'Manrope', 'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; }
 html[lang="ar"] * { letter-spacing: normal !important; }
 html[lang="ar"] .staff-card-faces * { font-family: revert; }   /* the printed card is English and keeps its own fonts */
 
@@ -35,18 +38,8 @@ html[lang="ar"] :where(p, small, td, li, label) { line-height: 1.65; }
 html[lang="ar"] .nav-item { line-height: 1.4; }
 
 /* 3. Room -------------------------------------------------------------------------------------- */
-/* The sidebar and the column beside it are the only places that were measured in pixels together,
-   so they grow together. */
-html[lang="ar"] .sidebar { width: 290px; }
-html[lang="ar"] .main-column { width: calc(100% - 290px); margin-left: 290px; }
-@media (max-width: 1100px) {
-  html[lang="ar"] .sidebar { width: 262px; }
-  html[lang="ar"] .main-column { width: calc(100% - 262px); margin-left: 262px; }
-}
-@media (max-width: 760px) {
-  html[lang="ar"] .sidebar { width: 290px; }
-  html[lang="ar"] .main-column { width: 100%; margin-left: 0; }
-}
+/* The sidebar and the column beside it keep exactly their English widths, so switching language never
+   resizes the page. Longer Arabic words wrap inside their boxes (below) instead of widening the shell. */
 /* A one-line box with a fixed height would squash a longer Arabic word: let it grow instead. */
 html[lang="ar"] .nav-item { height: auto; min-height: 45px; padding-top: 8px; padding-bottom: 8px; }
 html[lang="ar"] .brand { height: auto; min-height: 48px; }
@@ -64,7 +57,9 @@ html[lang="ar"] .tip-banner > button { max-width: none; }
 .profile-copy { overflow: hidden; }
 .profile-copy strong, .profile-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The language switch itself. */
+/* The language switch itself. Inside a Settings row it is a direct child <div>, which the row's own
+   "stack the children" rule used to turn into a vertical strip: keep it a row. */
+.settings-row > .language-switch { flex-direction: row; gap: 2px; flex: 0 0 auto; }
 .language-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
 .language-switch-icon { margin: 0 4px; color: var(--text-muted); }
 .language-switch button { min-width: 28px; height: 25px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--text-muted); font-size: 12.5px; font-weight: 700; }
