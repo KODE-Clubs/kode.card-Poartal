@@ -55,7 +55,7 @@ jobs:
           - { name: worker, dockerfile: apps/worker/Dockerfile }
           - { name: web, dockerfile: apps/web/Dockerfile }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: meta
         run: |
           echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
