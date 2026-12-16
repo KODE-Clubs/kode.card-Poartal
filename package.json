@@ -27,7 +27,7 @@
     "typecheck": "npm run build"
   },
   "overrides": {
-    "signal-exit": "3.0.7",
+    "signal-exit": "4.1.0",
     "confbox": "0.3.1",
     "effect": "3.22.6",
     "cross-spawn": "7.1.2"
@@ -39,7 +39,7 @@
     "confbox": "0.3.1",
     "eslint": "9.39.1",
     "playwright": "1.66.0",
-    "signal-exit": "3.0.7",
+    "signal-exit": "4.1.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.0"
   },
