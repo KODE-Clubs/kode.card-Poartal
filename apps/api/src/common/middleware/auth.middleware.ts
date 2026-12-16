@@ -17,7 +17,8 @@ import { AppError } from '../errors/app-error.js';
 import { authRepository } from '../../modules/auth/auth.repository.js';
 
 /** The signed-in person, as every controller sees them on `req.user`. */
-export type UserSession = { id: number; name: string; email: string; role: Role; departmentId: number | null; mustChangePassword: boolean };
+/// `allowedDepartmentIds` is the Coordinator's ticked checklist (empty = home department only); see department-access.ts.
+export type UserSession = { id: number; name: string; email: string; role: Role; departmentId: number | null; allowedDepartmentIds: number[]; mustChangePassword: boolean };
 declare module 'express-serve-static-core' { interface Request { user?: UserSession } }
 
 function authenticate(allowPendingPasswordChange: boolean): RequestHandler {
@@ -27,7 +28,7 @@ function authenticate(allowPendingPasswordChange: boolean): RequestHandler {
     // than when their session happens to expire.
     const user = await authRepository.findSessionUser(req.session.userId);
     if (!user?.active) return next(new AppError('UNAUTHENTICATED'));
-    req.user = { id: user.id, name: user.name, email: user.email, role: user.role, departmentId: user.departmentId, mustChangePassword: user.mustChangePassword };
+    req.user = { id: user.id, name: user.name, email: user.email, role: user.role, departmentId: user.departmentId, allowedDepartmentIds: user.allowedDepartments.map((row) => row.departmentId), mustChangePassword: user.mustChangePassword };
     // From here on, every log line for this request also says who made it.
     if (req.log) req.log = req.log.child({ userId: user.id, role: user.role });
     // The web app shows only the change-password screen in this state; this is the server's half

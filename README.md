@@ -53,6 +53,11 @@ npm run dev
 
 - The Admin adds an account in the Admin console. Leaving the password box empty gives it
   `DEFAULT_USER_PASSWORD`, which the console then shows once so it can be passed on.
+- **Which departments a Coordinator may open requests for.** The single "Department" box stays the
+  person's home department. For a Coordinator the Admin can also tick an **Allowed departments**
+  checklist, and that list decides where they may open requests (the New request form offers only
+  those). With nothing ticked, the home department is used, as before, so existing accounts are
+  unchanged. The Admin may always file for any department.
 - A new account, and any account whose password the Admin resets, must choose its own password at
   the next sign-in. Until then the API refuses every other call, so the rule cannot be skipped by
   calling the API directly.

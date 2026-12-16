@@ -51,8 +51,8 @@ export const requestsController = {
     sendOk(res, { items: await requestsService.listForUser(req.user!) });
   },
 
-  async departments(_req: Request, res: Response) {
-    sendOk(res, { items: await requestsService.activeDepartments() });
+  async departments(req: Request, res: Response) {
+    sendOk(res, { items: await requestsService.activeDepartments(req.user!) });
   },
 
   async jobTitles(req: Request, res: Response) {

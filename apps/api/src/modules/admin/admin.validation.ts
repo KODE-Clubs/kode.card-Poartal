@@ -17,10 +17,13 @@ const email = z.email('Enter a valid email address.').max(254, 'That email addre
 const password = newPasswordSchema;
 const role = z.enum([Role.COORDINATOR, Role.HR, Role.MARKETING, Role.IT, Role.ADMIN], { error: 'Choose a valid role.' });
 const departmentId = z.number().int().positive().nullable();
+/** A Coordinator's ticked departments. Only Coordinators keep one; for any other role it is cleared. */
+const allowedDepartmentIds = z.array(z.number().int().positive()).max(200, 'Too many departments were selected.');
 
 /** Leave the password out (or empty) and the account starts with DEFAULT_USER_PASSWORD. */
 export const createUserSchema = z.object({
   name, email, role, departmentId,
+  allowedDepartmentIds: allowedDepartmentIds.optional(),
   password: z.union([z.literal(''), password]).optional(),
 });
 
@@ -30,6 +33,7 @@ export const updateUserSchema = z.object({
   email: email.optional(),
   role: role.optional(),
   departmentId: departmentId.optional(),
+  allowedDepartmentIds: allowedDepartmentIds.optional(),
   active: z.boolean().optional(),
   password: password.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one user setting to update.');

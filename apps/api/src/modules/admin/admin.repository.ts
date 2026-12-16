@@ -11,7 +11,13 @@ import { prisma } from '../../db/prisma.js';
 type Tx = Prisma.TransactionClient;
 
 /** The user fields that are safe to send to a browser (never the password hash). */
-export const PUBLIC_USER_FIELDS = { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true } as const;
+export const PUBLIC_USER_FIELDS = { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true, allowedDepartments: { select: { departmentId: true } } } as const;
+
+/** Turns the stored checklist rows into a plain `allowedDepartmentIds` list for the browser. */
+export function shapeUser<T extends { allowedDepartments: { departmentId: number }[] }>(row: T): Omit<T, 'allowedDepartments'> & { allowedDepartmentIds: number[] } {
+  const { allowedDepartments, ...rest } = row;
+  return { ...rest, allowedDepartmentIds: allowedDepartments.map((entry) => entry.departmentId).sort((a, b) => a - b) };
+}
 
 export const adminRepository = {
   /** Runs `work` in one database transaction. */
@@ -47,16 +53,16 @@ export const adminRepository = {
 
   // ---- users --------------------------------------------------------------------------------
   listUsers() {
-    return prisma.user.findMany({ select: { ...PUBLIC_USER_FIELDS, department: { select: { name: true } }, createdAt: true }, orderBy: { name: 'asc' } });
+    return prisma.user.findMany({ select: { ...PUBLIC_USER_FIELDS, department: { select: { name: true } }, createdAt: true }, orderBy: { name: 'asc' } }).then((rows) => rows.map(shapeUser));
   },
   createUser(tx: Tx, data: Prisma.UserUncheckedCreateInput) {
-    return tx.user.create({ data, select: PUBLIC_USER_FIELDS });
+    return tx.user.create({ data, select: PUBLIC_USER_FIELDS }).then(shapeUser);
   },
   findUserOrThrow(tx: Tx, id: number) {
-    return tx.user.findUniqueOrThrow({ where: { id }, select: PUBLIC_USER_FIELDS });
+    return tx.user.findUniqueOrThrow({ where: { id }, select: PUBLIC_USER_FIELDS }).then(shapeUser);
   },
   updateUser(tx: Tx, id: number, data: Prisma.UserUpdateInput) {
-    return tx.user.update({ where: { id }, data, select: PUBLIC_USER_FIELDS });
+    return tx.user.update({ where: { id }, data, select: PUBLIC_USER_FIELDS }).then(shapeUser);
   },
   countActiveAdmins(tx: Tx) {
     return tx.user.count({ where: { role: Role.ADMIN, active: true } });

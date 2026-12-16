@@ -13,6 +13,7 @@ type JobTitle = { id: number; name: string };
 export function NewRequestForm({ onAction }: { onAction: (message: string) => void }) {
   const [form, setForm] = useState(empty);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [departmentsLoaded, setDepartmentsLoaded] = useState(false);
   const [jobTitles, setJobTitles] = useState<JobTitle[]>([]);
   const [titlesLoading, setTitlesLoading] = useState(false);
   const [photoName, setPhotoName] = useState('');
@@ -23,8 +24,13 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
 
   useEffect(() => {
     api<{ items: Department[] }>('/requests/departments')
-      .then((data) => setDepartments(data.items))
-      .catch((cause) => setError(cause.message));
+      .then((data) => {
+        setDepartments(data.items);
+        // A coordinator who may file for just one department does not have to pick it.
+        if (data.items.length === 1) setForm((current) => current.departmentId ? current : { ...current, departmentId: String(data.items[0]!.id) });
+      })
+      .catch((cause) => setError(cause.message))
+      .finally(() => setDepartmentsLoaded(true));
   }, []);
 
   // A job title belongs to one department, so the list is fetched for the chosen department and
@@ -87,7 +93,7 @@ export function NewRequestForm({ onAction }: { onAction: (message: string) => vo
           <Field label={t('Staff ID')} placeholder={t('e.g. 2050')} prefix={EMPLOYEE_ID_PREFIX} required numeric value={form.employeeId} onChange={(value) => put('employeeId', bareEmployeeId(value))}/>
           <Field label={t('First name')} placeholder={t('First name')} required value={form.firstName} onChange={(value) => put('firstName', value)}/>
           <Field label={t('Last name')} placeholder={t('Last name')} required value={form.lastName} onChange={(value) => put('lastName', value)}/>
-          <label className="field"><span>{t('Department')} <b>*</b></span><select required value={form.departmentId} onChange={(event) => putDepartment(event.target.value)}><option value="" disabled>{t('Select department')}</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="field"><span>{t('Department')} <b>*</b></span><select required value={form.departmentId} onChange={(event) => putDepartment(event.target.value)}><option value="" disabled>{t('Select department')}</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{departmentsLoaded && !departments.length && <small className="field-hint-error" role="status">{t('No department is set up for you to open requests for. Ask the Admin.')}</small>}</label>
           <label className="field"><span>{t('Job title')} <b>*</b></span><select required disabled={!form.departmentId || titlesLoading} value={form.jobTitleId} onChange={(event) => put('jobTitleId', event.target.value)}><option value="" disabled>{jobTitleHint(form.departmentId, titlesLoading, jobTitles.length)}</option>{jobTitles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label className="field"><span>{t('Staff level')} <b>*</b></span><select required value={form.staffLevel} onChange={(event) => put('staffLevel', event.target.value)}><option value="" disabled>{t('Select level')}</option>{STAFF_LEVELS.map((level) => <option key={level} value={level}>{STAFF_LEVEL_LABELS[level]}</option>)}</select></label>
         </div>

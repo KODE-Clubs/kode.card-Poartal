@@ -631,3 +631,18 @@ upload of the EDITED photo, Send, Marketing's return, the Marketing recipient ad
 
 Verified: API, worker and web typecheck, lint clean, web build OK; 27 unit tests, 48 database tests
 (including a new one for IT's send-back) and 2 rate-limit tests pass.
+
+## 16 December 2026 — Coordinators and several departments; dark mode buttons
+
+- **Allowed departments (owner's request).** A Coordinator has a home department (the existing
+  single box) and an optional checklist, `CoordinatorDepartment`, of the departments they may open
+  requests for. Rule (`apps/api/src/common/utils/department-access.ts`): a ticked list is exactly the
+  set they may file for; an empty list means the home department only, so every account created
+  before the list existed behaves as it did. The Admin may file for any department. A Coordinator
+  who is changed to another role loses the list; only active departments can be ticked. The New
+  request form offers a Coordinator only their allowed departments, and a draft can be moved only
+  to an allowed one. The migration only adds a table.
+- **Dark mode.** Buttons use `--btn-*` tokens: navy in light mode as before (now with hover and
+  pressed states), indigo in dark mode (`#5a52e8`, white text 5.5:1). The dark surfaces moved a
+  little toward indigo so the buttons and panels belong together.
+

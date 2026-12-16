@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PasswordInput } from '../components/PasswordInput.js';
+import { DepartmentChecklist } from '../components/DepartmentChecklist.js';
 import { Activity, BriefcaseBusiness, Palette, Pencil, Plus, Save, ShieldCheck, UserRoundCog } from 'lucide-react';
 import {
   BACK_COLOR_VALUES, DEFAULT_LEVEL_COLOR_RULES, FRONT_TEMPLATE_COLORS, STAFF_LEVELS, STAFF_LEVEL_LABELS,
@@ -25,9 +26,9 @@ type Settings = {
 };
 type Department = { id: number; name: string; active: boolean };
 type JobTitle = { id: number; name: string; departmentId: number; active: boolean; department: { name: string } | null };
-type AdminUser = { id: number; name: string; email: string; role: string; departmentId: number | null; department: { name: string } | null; active: boolean; mustChangePassword?: boolean; createdAt: string };
+type AdminUser = { id: number; name: string; email: string; role: string; departmentId: number | null; allowedDepartmentIds: number[]; department: { name: string } | null; active: boolean; mustChangePassword?: boolean; createdAt: string };
 type ActivityItem = { id: string; source: 'request' | 'admin' | 'email'; action: string; actorId?: number | null; actorRole?: string; status?: string; attempts?: number; lastError?: string | null; createdAt: string; entity?: string; entityId?: string | null; requestId?: number; request?: { id?: number; employeeId: string; firstName: string; lastName: string }; reason?: string | null };
-type CreateUser = { name: string; email: string; password: string; role: string; departmentId: string };
+type CreateUser = { name: string; email: string; password: string; role: string; departmentId: string; allowedDepartmentIds: number[] };
 
 const initial: Settings = {
   recipients: { hr: '', marketing: '', it: '', admin: '' },
@@ -52,7 +53,7 @@ function mergeSettings(old: Settings, incoming: Partial<Settings>): Settings {
     workflowEndpoints: { ...old.workflowEndpoints, ...incoming.workflowEndpoints },
   };
 }
-const emptyUser: CreateUser = { name: '', email: '', password: '', role: 'COORDINATOR', departmentId: '' };
+const emptyUser: CreateUser = { name: '', email: '', password: '', role: 'COORDINATOR', departmentId: '', allowedDepartmentIds: [] };
 
 export function AdminSettings({ onAction }: { onAction: (message: string) => void }) {
   const [settings, setSettings] = useState(initial);
@@ -193,7 +194,7 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
     } catch (cause) { setError(cause instanceof Error ? cause.message : t('Could not create the account.')); }
   }
 
-  async function updateUser(user: AdminUser, patch: { name?: string; email?: string; role?: string; departmentId?: number | null; active?: boolean; password?: string }) {
+  async function updateUser(user: AdminUser, patch: { name?: string; email?: string; role?: string; departmentId?: number | null; allowedDepartmentIds?: number[]; active?: boolean; password?: string }) {
     setBusyUserId(user.id); setError('');
     try {
       await api(`/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
@@ -264,16 +265,21 @@ export function AdminSettings({ onAction }: { onAction: (message: string) => voi
         <AdminInput label={t(`Initial password · optional, at least ${PASSWORD_MIN_LENGTH} characters`)} type="password" value={newUser.password} onChange={(value) => setNewUser({ ...newUser, password: value })} placeholder={t('Empty = the default initial password')}/>
         <label className="field"><span>{t('Portal role')}</span><select value={newUser.role} onChange={(event) => setNewUser({ ...newUser, role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
         <label className="field"><span>{t('Department')}</span><select value={newUser.departmentId} onChange={(event) => setNewUser({ ...newUser, departmentId: event.target.value })}><option value="">{t('No department')}</option>{departments.filter((department) => department.active).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
+        {newUser.role === 'COORDINATOR' && <DepartmentChecklist departments={departments} selected={newUser.allowedDepartmentIds} onChange={(allowedDepartmentIds) => setNewUser({ ...newUser, allowedDepartmentIds })} label={t('Allowed departments')} hint={t('Tick every department this coordinator may open requests for. Leave all unticked to allow only their home department.')}/>}
         <button className="primary-btn"><Plus size={15}/> {t('Add account')}</button>
       </form>
       {createdNote && <div className="form-success" role="status"><span>{t(createdNote)}</span><button type="button" className="text-btn" onClick={() => setCreatedNote('')}>{t('Dismiss')}</button></div>}
-      <div className="table-scroll"><table><thead><tr><th>{t('PERSON')}</th><th>{t('ROLE')}</th><th>{t('DEPARTMENT')}</th><th>{t('ACCESS')}</th><th></th></tr></thead><tbody>
+      <div className="table-scroll"><table><thead><tr><th>{t('PERSON')}</th><th>{t('ROLE')}</th><th>{t('DEPARTMENT')}</th><th>{t('ALLOWED DEPARTMENTS')}</th><th>{t('ACCESS')}</th><th></th></tr></thead><tbody>
         {users.map((user) => <tr key={user.id}><td><div className="employee-cell"><div className="employee-avatar">{user.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}</div><div><strong>{user.name}</strong><small>{user.email}</small></div></div></td>
           <td><select aria-label={t(`Role for ${user.name}`)} value={user.role} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></td>
           <td><select aria-label={t(`Department for ${user.name}`)} value={user.departmentId ?? ''} disabled={busyUserId === user.id} onChange={(event) => void updateUser(user, { departmentId: event.target.value ? Number(event.target.value) : null })}><option value="">{t('No department')}</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.active ? '' : ' · inactive'}</option>)}</select></td>
+          <td>{user.role === 'COORDINATOR'
+            ? <details className="dept-details"><summary>{user.allowedDepartmentIds.length ? t(`${user.allowedDepartmentIds.length} departments`) : t('Home department only')}</summary>
+                <DepartmentChecklist departments={departments} selected={user.allowedDepartmentIds} disabled={busyUserId === user.id} label={t(`Allowed departments for ${user.name}`)} onChange={(allowedDepartmentIds) => void updateUser(user, { allowedDepartmentIds })}/></details>
+            : <span className="muted">—</span>}</td>
           <td><span className={`status-pill ${user.active ? 'green' : 'orange'}`}><i/>{t(user.active ? 'Active' : 'Disabled')}</span>{user.mustChangePassword && <span className="status-pill blue password-pending" title={t('Signs in with a temporary password and must choose their own.')}><i/>{t('Temporary password')}</span>}</td>
           <td><div className="admin-row-actions"><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Edit account', description: user.email, submitLabel: t('Save account'), fields: [{ name: 'name', label: 'Full name', value: user.name, minLength: 2, maxLength: 160 }, { name: 'email', label: 'Email address', value: user.email, maxLength: 254 }], onSubmit: (values) => editUser(user, values['name'] ?? '', values['email'] ?? '') })}>{t('Edit account')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => setPrompt({ title: 'Reset password', description: t(`A temporary password for ${user.name}. They will be signed out and asked to choose their own at the next sign-in.`), submitLabel: t('Set password'), fields: [{ name: 'password', label: t('Temporary password'), kind: 'password', minLength: PASSWORD_MIN_LENGTH, maxLength: PASSWORD_MAX_LENGTH, hint: `At least ${PASSWORD_MIN_LENGTH} characters.` }], onSubmit: (values) => resetPassword(user, values['password'] ?? '') })}>{t('Reset password')}</button><button className="outline-btn" disabled={busyUserId === user.id} onClick={() => void updateUser(user, { active: !user.active })}>{user.active ? 'Disable' : 'Enable'}</button></div></td></tr>)}
-        {!users.length && <tr><td colSpan={5} className="empty-state">{t('No accounts are available yet.')}</td></tr>}
+        {!users.length && <tr><td colSpan={6} className="empty-state">{t('No accounts are available yet.')}</td></tr>}
       </tbody></table></div>
     </section>
 

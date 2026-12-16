@@ -68,6 +68,8 @@ model Department {
   users     User[]
   requests  CardRequest[]
   jobTitles JobTitle[]
+  /// Coordinators who may open requests for this department (see CoordinatorDepartment).
+  coordinators CoordinatorDepartment[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -87,8 +89,23 @@ model User {
   mustChangePassword Boolean     @default(false)
   lockedUntil     DateTime?
   requests        CardRequest[] @relation("CoordinatorRequests")
+  /// For a Coordinator: the departments they may open requests for, ticked by the Admin. Empty means
+  /// "only the home department above", so accounts made before this list existed keep working.
+  allowedDepartments CoordinatorDepartment[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+}
+
+/// One tick in a Coordinator's allowed-departments checklist.
+model CoordinatorDepartment {
+  userId       Int
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@id([userId, departmentId])
+  @@index([departmentId])
 }
 
 model CardRequest {

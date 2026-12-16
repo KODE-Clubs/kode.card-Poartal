@@ -35,3 +35,20 @@
 .login-card .text-btn.login-footnote{display:block;margin:16px auto 0}
 .form-success{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--ok-line);border-radius:6px;background:var(--ok-soft);color:var(--ok-ink);font-size:13px;line-height:1.5}
 .password-pending{margin-left:6px}
+
+/* A Coordinator's "allowed departments" checklist (Admin console). */
+.dept-checklist{margin:0;padding:0;border:0;min-width:0;display:grid;gap:6px}
+.dept-checklist legend{padding:0;margin:0 0 2px;color:var(--text-soft);font-size:13px;font-weight:600}
+.dept-hint{margin:0;color:var(--text-muted);font-size:12.5px;line-height:1.5}
+.dept-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 14px}
+.dept-check{display:flex;align-items:center;gap:9px;min-height:34px;color:var(--text);font-size:13px;cursor:pointer}
+.dept-checklist .dept-check input{flex:none;width:17px;min-width:0;height:17px;margin:0;padding:0;border:revert;background:revert;accent-color:var(--btn-bg);cursor:pointer}
+.dept-checklist:disabled{opacity:.6}
+.admin-create-form .dept-checklist{grid-column:1/-1;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.dept-details{min-width:170px}
+.dept-details>summary{display:inline-flex;align-items:center;min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text-soft);font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.dept-details>summary::-webkit-details-marker{display:none}
+.dept-details>summary:hover{background:var(--surface-2);color:var(--text)}
+.dept-details[open]>summary{margin-bottom:8px}
+.dept-details .dept-checks{grid-template-columns:1fr;min-width:200px}
+.dept-details .dept-checklist legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

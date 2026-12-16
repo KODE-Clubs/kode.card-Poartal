@@ -82,7 +82,8 @@ export async function apiDownload(path: string, init: RequestInit = {}, filename
   URL.revokeObjectURL(url);
 }
 
-export type PortalUser = { id: number; name: string; email: string; role: string; departmentId: number | null; mustChangePassword?: boolean };
+/// `allowedDepartmentIds` is a Coordinator's ticked checklist; empty means their home department only.
+export type PortalUser = { id: number; name: string; email: string; role: string; departmentId: number | null; allowedDepartmentIds?: number[]; mustChangePassword?: boolean };
 
 export async function login(email: string, password: string) {
   await csrf();

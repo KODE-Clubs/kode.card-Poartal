@@ -46,7 +46,7 @@ export const authService = {
 
     await authRepository.clearFailedLogins(user.id);
     log.info({ userId: user.id, role: user.role }, 'Signed in');
-    return { id: user.id, name: user.name, email: user.email, role: user.role, departmentId: user.departmentId, mustChangePassword: user.mustChangePassword };
+    return { id: user.id, name: user.name, email: user.email, role: user.role, departmentId: user.departmentId, allowedDepartmentIds: user.allowedDepartments.map((row) => row.departmentId), mustChangePassword: user.mustChangePassword };
   },
 
   /**

@@ -25,6 +25,7 @@ import { levelColorRules } from '../cards/theme.service.js';
 import { buildCardPdf } from '../cards/pdf.service.js';
 import { normalizeStaffPhoto } from './photo.processor.js';
 import { currentPhoto, latestPhotoOfKind, recordPhotoUpload } from './photo.repository.js';
+import { filingDepartmentIds, mayFileForDepartment } from '../../common/utils/department-access.js';
 import { requestsRepository } from './requests.repository.js';
 import { transition } from './requests.workflow.js';
 import { canEditFields, type Role as StateRole, type Status } from './state-machine.js';
@@ -113,14 +114,19 @@ export const requestsService = {
     });
   },
 
-  activeDepartments: () => requestsRepository.activeDepartments(),
+  /** The departments a person may open requests for: a Coordinator sees only their ticked ones. */
+  async activeDepartments(user: UserSession) {
+    const departments = await requestsRepository.activeDepartments();
+    if (user.role !== Role.COORDINATOR) return departments;
+    const allowed = new Set(filingDepartmentIds(user));
+    return departments.filter((department) => allowed.has(department.id));
+  },
   activeJobTitles: (departmentId: number) => requestsRepository.activeJobTitles(departmentId),
 
-  /** A new DRAFT. A coordinator files only for their own department; the Admin for any. */
+  /** A new DRAFT. A coordinator files for the departments the Admin ticked for them (or their home department); the Admin for any. */
   async create(user: UserSession, input: CreateInput) {
     const department = await requestsRepository.findDepartment(input.departmentId);
-    const ownsDepartment = user.role === Role.ADMIN || user.departmentId === department?.id;
-    if (!department?.active || !ownsDepartment) throw new AppError('DEPARTMENT_SCOPE');
+    if (!department?.active || !mayFileForDepartment(user, department.id)) throw new AppError('DEPARTMENT_SCOPE');
     const jobTitle = await jobTitleFor(input.jobTitleId, input.departmentId);
     const data = { ...input, jobTitle };
     const created = await requestsRepository.create({
@@ -144,7 +150,8 @@ export const requestsService = {
     if (!canEditFields(user.role as StateRole, current.status as Status)) {
       throw new AppError('REQUEST_LOCKED', 'This request can only be edited while it is a draft or has been returned to you.');
     }
-    if (!isAdmin && fields.departmentId !== undefined && fields.departmentId !== user.departmentId) throw new AppError('DEPARTMENT_SCOPE');
+    // Moving a draft to another department follows the same rule as opening one there.
+    if (!isAdmin && fields.departmentId !== undefined && fields.departmentId !== current.departmentId && !mayFileForDepartment(user, fields.departmentId)) throw new AppError('DEPARTMENT_SCOPE');
     const patch = await resolveEditPatch(fields, current.departmentId);
     return transition({ id, version, actorId: user.id, actorRole: Role.COORDINATOR, to: current.status as Status, action: 'REQUEST_EDITED', patch, requestId: httpRequestId });
   },

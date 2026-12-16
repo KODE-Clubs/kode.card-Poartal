@@ -18,14 +18,14 @@ const LOCK_MS = env.ACCOUNT_LOCK_MINUTES * 60_000;
 export const authRepository = {
   /** The account a sign-in names, with the fields needed to check the password and lock state. */
   findByEmail(email: string) {
-    return prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    return prisma.user.findUnique({ where: { email: email.toLowerCase() }, include: { allowedDepartments: { select: { departmentId: true } } } });
   },
 
   /** The few fields `requireAuth` needs on every call. */
   findSessionUser(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true },
+      select: { id: true, name: true, email: true, role: true, departmentId: true, active: true, mustChangePassword: true, allowedDepartments: { select: { departmentId: true } } },
     });
   },
 

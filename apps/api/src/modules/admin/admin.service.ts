@@ -50,6 +50,13 @@ async function assertActiveDepartment(id: number, message?: string) {
   if (!department?.active) throw new AppError('DEPARTMENT_INVALID', message);
 }
 
+/** Checks every ticked department exists and is active; returns the ids without duplicates. */
+async function activeDepartmentIds(ids: number[] | undefined): Promise<number[]> {
+  const unique = [...new Set(ids ?? [])];
+  for (const id of unique) await assertActiveDepartment(id, 'Choose only active departments in the allowed-departments list.');
+  return unique;
+}
+
 export const adminService = {
   // ---- portal settings ----------------------------------------------------------------------
   getSettings: () => portalSettings(),
@@ -89,12 +96,14 @@ export const adminService = {
     if (input.departmentId) await assertActiveDepartment(input.departmentId);
     // The plain password is not a column, so it is taken out before the rest is written. With no
     // password given, the account starts with the portal's default one.
-    const { password, ...fields } = input;
+    const { password, allowedDepartmentIds, ...fields } = input;
+    // Only a Coordinator has an allowed-departments checklist; for anyone else it is ignored.
+    const allowed = input.role === Role.COORDINATOR ? await activeDepartmentIds(allowedDepartmentIds) : [];
     const usesDefault = !password;
     const passwordHash = await hashPassword(password || env.DEFAULT_USER_PASSWORD);
     const user = await repo.transaction(async (tx) => {
-      const created = await repo.createUser(tx, { ...fields, email: input.email.toLowerCase(), passwordHash, mustChangePassword: true });
-      await repo.audit(tx, { actorId, actorRole: Role.ADMIN, action: 'ADMIN_USER_CREATED', entity: 'User', entityId: String(created.id), after: { name: created.name, email: created.email, role: created.role, departmentId: created.departmentId, active: created.active } });
+      const created = await repo.createUser(tx, { ...fields, email: input.email.toLowerCase(), passwordHash, mustChangePassword: true, allowedDepartments: { create: allowed.map((departmentId) => ({ departmentId })) } });
+      await repo.audit(tx, { actorId, actorRole: Role.ADMIN, action: 'ADMIN_USER_CREATED', entity: 'User', entityId: String(created.id), after: { name: created.name, email: created.email, role: created.role, departmentId: created.departmentId, allowedDepartmentIds: created.allowedDepartmentIds, active: created.active } });
       return created;
     });
     log.info({ actorId, userId: user.id, role: user.role, defaultPassword: usesDefault }, 'User created');
@@ -118,6 +127,13 @@ export const adminService = {
 
     const user = await repo.transaction(async (tx) => {
       const before = await repo.findUserOrThrow(tx, userId);
+      // The checklist belongs to Coordinators: ticking replaces it, and a person who stops being one loses it.
+      if ((input.role ?? before.role) !== Role.COORDINATOR) {
+        if (before.allowedDepartmentIds.length > 0) fields.allowedDepartments = { deleteMany: {} };
+      } else if (input.allowedDepartmentIds !== undefined) {
+        const ids = await activeDepartmentIds(input.allowedDepartmentIds);
+        fields.allowedDepartments = { deleteMany: {}, create: ids.map((departmentId) => ({ departmentId })) };
+      }
       // Never leave the portal without an active Admin.
       const losesAdmin = before.role === Role.ADMIN && ((input.role && input.role !== Role.ADMIN) || input.active === false);
       if (losesAdmin && await repo.countActiveAdmins(tx) <= 1) {

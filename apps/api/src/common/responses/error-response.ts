@@ -49,7 +49,7 @@ export const ERROR_CATALOG = {
   // ---- 403 Forbidden: we know who you are, and you may not do this ------------------------------
   FORBIDDEN: { status: 403, message: 'You do not have permission to perform this action.' },
   CSRF_INVALID: { status: 403, message: 'Your secure session token is missing or out of date. Refresh the page and try again.' },
-  DEPARTMENT_SCOPE: { status: 403, message: 'Select a department you are assigned to.' },
+  DEPARTMENT_SCOPE: { status: 403, message: 'Select a department you are allowed to open requests for.' },
   HR_EDIT_DISABLED: { status: 403, message: 'HR editing is switched off. Return the request to its coordinator instead.' },
   IT_EDIT_DISABLED: { status: 403, message: 'The administrator has turned off editing for IT.' },
   PHOTO_FORBIDDEN: { status: 403, message: 'You may not upload a photo for this request.' },
