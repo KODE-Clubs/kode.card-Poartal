@@ -13,6 +13,6 @@ COPY packages/card-template packages/card-template
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 RUN npm run build -w @kode/card-template && npm run build -w @kode/shared && npm run build -w @kode/web
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
